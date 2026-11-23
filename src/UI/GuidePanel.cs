@@ -1322,6 +1322,12 @@ namespace GantryTool.UI
                     {
                         _doc[key] = v;
                     }
+
+                    // A message sign's lines each carry their own LED colour, which would win over the sign's text colour.
+                    if (key == "foreground")
+                    {
+                        GuidePages.RecolourLed(_doc, v ?? GuidePages.DefaultLedColour);
+                    }
                 });
             }
         }
@@ -1743,6 +1749,24 @@ namespace GantryTool.UI
             GuidePlacement placed = GuideMeshBuilder.Place(g, sign);
             _widthSlider = UIUtils.StyledSlider(helper, _content.width, "Width", 1f, Mathf.Max(MaxSignWidth, g.Span), 0.1f, placed.WidthMetres, " m", "0.0", true, v => SetSize(g, GuideFit.WidthKey, v));
             _heightSlider = UIUtils.StyledSlider(helper, _content.width, "Height", 1f, MaxSignHeight, 0.1f, placed.PanelMetres, " m", "0.0", true, v => SetSize(g, GuideFit.HeightKey, v));
+            UIUtils.StyledSlider(helper, _content.width, "Raise", 0f, GuideFit.MaxLift, 0.05f, GuideFit.Lift(Json.Write(_doc)), " m", "0.00", true, v =>
+            {
+                if (_building)
+                {
+                    return;
+                }
+
+                if (v <= 0.001f)
+                {
+                    _doc.Remove(GuideFit.LiftKey);
+                }
+                else
+                {
+                    _doc[GuideFit.LiftKey] = (double)v;
+                }
+
+                Commit(g, "sign height");
+            }).tooltip = "Raise the sign, to clear the signals under it";
             var row = _content.AddUIComponent<UIPanel>();
             row.size = new Vector2(_content.width, RowHeight);
             RowButton(row, 0f, _content.width, "Reset to default size", "Back to the default size", () =>
@@ -2417,7 +2441,7 @@ namespace GantryTool.UI
                 {
                     text[GuideRenderer.LedKey] = true;
                     text["height"] = 22.0;
-                    text["color"] = "#ffb000";
+                    text["color"] = Json.Str(_doc, "foreground") ?? GuidePages.DefaultLedColour;
                 }
 
                 Insert(g, NewLineIndex(items), text, text);

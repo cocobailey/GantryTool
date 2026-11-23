@@ -30,6 +30,7 @@ namespace GantryTool.Data
 
         // What colour the steel is painted.
         public static readonly string[] PaintNames = { "Bare steel", "Dark", "Green", "Blue", "Brown", "Weathered" };
+        public const byte Weathered = 5;  // drawn with a rust texture rather than a tint
         public static readonly string[] PaintShort = { "Steel", "Dark", "Green", "Blue", "Brown", "Rusty" };
         private static readonly Color[] PaintTints =
         {

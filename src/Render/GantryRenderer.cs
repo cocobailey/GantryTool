@@ -44,6 +44,7 @@ namespace GantryTool.Render
         private readonly int _idColor = Shader.PropertyToID("_Color");
         private readonly int _idObjectIndex = Shader.PropertyToID("_ObjectIndex");
         private readonly int _idAciMap = Shader.PropertyToID("_ACIMap");
+        private readonly int _idMainTex = Shader.PropertyToID("_MainTex");
         private DrawCallData _drawCallData;
         private bool _errorLogged;
 
@@ -107,10 +108,10 @@ namespace GantryTool.Render
                         continue;
                     }
 
-                    DrawStructure(g.Mesh, g.Origin, g.Id == SelectedId && Time.realtimeSinceStartup >= PreviewUntil ? SelectedTint : g.Id == HoveredId ? HoverTint : SteelTint(g));
+                    DrawStructure(g.Mesh, g.Origin, g.Id == SelectedId && Time.realtimeSinceStartup >= PreviewUntil ? SelectedTint : g.Id == HoveredId ? HoverTint : SteelTint(g), SteelTexture(g));
                     SignStyle style = SignStyles.Resolve(g.Style);
                     DrawSignals(g.SignalMesh, g.Origin, style);
-                    DrawGuideSteel(g.GuideBackMesh, g.Origin, ShadowCastingMode.Off, SteelTint(g));
+                    DrawGuideSteel(g.GuideBackMesh, g.Origin, ShadowCastingMode.Off, SteelTint(g), SteelTexture(g));
                     bool near = cameraInfo.CheckRenderDistance(g.Bounds.center, NearDistance);
                     if (near)
                     {
@@ -119,7 +120,7 @@ namespace GantryTool.Render
 
                     foreach (GuideDraw d in g.GuideDraws)
                     {
-                        DrawGuide(d, g.Origin, g.SignLights);
+                        DrawGuide(d, g.Origin);
                     }
 
                     if (blinkOn && near)
@@ -149,7 +150,7 @@ namespace GantryTool.Render
         }
 
         /// <summary>Draws one structure mesh. Also used by the tool for its preview.</summary>
-        public static void DrawStructure(Mesh mesh, Vector3 origin, Color tint)
+        public static void DrawStructure(Mesh mesh, Vector3 origin, Color tint, Texture2D texture = null)
         {
             if (_instance == null || !GantryMaterials.Ready || mesh == null)
             {
@@ -160,6 +161,11 @@ namespace GantryTool.Render
             block.Clear();
             block.SetColor(_instance._idColor, tint);
             block.SetVector(_instance._idObjectIndex, RenderManager.DefaultColorLocation);
+            if (texture != null)
+            {
+                block.SetTexture(_instance._idMainTex, texture);
+            }
+
             Graphics.DrawMesh(mesh, Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one),
                 GantryMaterials.Structure, GantryMaterials.Layer, null, 0, block);
             _instance._drawCallData.m_defaultCalls++;
@@ -209,11 +215,17 @@ namespace GantryTool.Render
         private static Color SteelTint(Gantry g)
         {
             Color steel = g.Look == GantryShape.BoxTruss || g.Look == GantryShape.FlatTruss || g.Look == GantryShape.TriChord ? Color.white : TubeTint;
-            return steel * GantryShape.PaintTint(g.Paint);
+            // Weathered steel's colour is in its rust texture.
+            return steel * (g.Paint == GantryShape.Weathered ? Color.white : GantryShape.PaintTint(g.Paint));
+        }
+
+        private static Texture2D SteelTexture(Gantry g)
+        {
+            return g.Paint == GantryShape.Weathered ? GantryMaterials.Rust : null;
         }
 
         /// <summary>Draws a guide sign's back, or the sheet that casts its shadow (see <see cref="GuideMeshBuilder"/>).</summary>
-        private static void DrawGuideSteel(Mesh mesh, Vector3 origin, ShadowCastingMode shadows, Color tint)
+        private static void DrawGuideSteel(Mesh mesh, Vector3 origin, ShadowCastingMode shadows, Color tint, Texture2D texture = null)
         {
             if (_instance == null || !GantryMaterials.Ready || mesh == null)
             {
@@ -224,13 +236,17 @@ namespace GantryTool.Render
             block.Clear();
             block.SetColor(_instance._idColor, tint);
             block.SetVector(_instance._idObjectIndex, RenderManager.DefaultColorLocation);
+            if (texture != null)
+            {
+                block.SetTexture(_instance._idMainTex, texture);
+            }
             Graphics.DrawMesh(mesh, Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one),
                 GantryMaterials.Structure, GantryMaterials.Layer, null, 0, block, shadows);
             _instance._drawCallData.m_defaultCalls++;
         }
 
         /// <summary>Draws a guide sign face, lit like the signal faces so it reads at night.</summary>
-        private static void DrawGuide(GuideDraw d, Vector3 origin, bool lit)
+        private static void DrawGuide(GuideDraw d, Vector3 origin)
         {
             if (_instance == null || d.Material == null || d.Mesh == null)
             {
@@ -243,9 +259,9 @@ namespace GantryTool.Render
             Vector4 index = RenderManager.DefaultColorLocation;
             index.z = 1f;
             block.SetVector(_instance._idObjectIndex, index);
-            if (lit)
+            if (d.Lamps > 0 && !d.Led)
             {
-                block.SetTexture(_instance._idAciMap, GantryMaterials.GuideLitMap);
+                block.SetTexture(_instance._idAciMap, GantryMaterials.LampMap(d.Lamps));
             }
 
             Graphics.DrawMesh(d.Mesh, Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one), d.Material, GantryMaterials.Layer, null, 0, block, ShadowCastingMode.Off);

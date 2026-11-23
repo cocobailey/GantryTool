@@ -186,34 +186,130 @@ namespace GantryTool.Render
             return a;
         }
 
-        /// <summary>Makes a guide sign light up as if lamps were on it, in place of the map its material has.</summary>
-        public static Texture2D GuideLitMap
+        /// <summary>
+        /// The illumination map of a sign with <paramref name="lamps"/> lamps along its bottom edge, in place of the map its
+        /// material has: by night a pool of light above each lamp, brightest at the bottom and fading up the sign, as
+        /// lamps on real gantries throw it; by day the same as an unlit sign. One map per number of lamps, shared.
+        /// </summary>
+        public static Texture2D LampMap(int lamps)
         {
-            get
+            lamps = Mathf.Clamp(lamps, 1, MaxLamps);
+            Texture2D map;
+            if (!LampMaps.TryGetValue(lamps, out map) || map == null)
             {
-                if (_guideAciLit == null)
-                {
-                    _guideAciLit = SolidTexture("GantryGuideACILit", new Color(0f, 0f, 0.85f, 1f));
-                }
+                map = new Texture2D(LampMapWidth, LampMapHeight, TextureFormat.ARGB32, false, true) { name = "GantryGuideLamps" + lamps };
+                map.wrapMode = TextureWrapMode.Clamp;
+                map.filterMode = FilterMode.Bilinear;
+                LampMaps[lamps] = map;
+                PaintLamps(map, lamps, LampLevelNow);
+            }
 
-                return _guideAciLit;
+            return map;
+        }
+
+        private const int MaxLamps = 16, LampMapWidth = 128, LampMapHeight = 32;
+        private static readonly Dictionary<int, Texture2D> LampMaps = new Dictionary<int, Texture2D>();
+        private static float _lampLevel = -1f;   // 0 = lamps off (day), 1 = on (night); -1 until first set
+        private static float LampLevelNow => _lampLevel < 0f ? 0f : _lampLevel;
+
+        private const float LampPeak = 0.62f;    // brightest, just above a lamp
+        private const float LampFloor = 0.22f;   // the top of the sign, between lamps
+
+        /// <summary>How brightly the lamps light a point on the face, 0-1: u across the sign, v up it (0 = bottom edge).</summary>
+        public static float LampLight(float u, float v, int lamps)
+        {
+            float pool = 0f;
+            float spread = 0.55f / lamps;   // each lamp's pool reaches about halfway to the next
+            for (int i = 0; i < lamps; i++)
+            {
+                float dx = (u - (i + 0.5f) / lamps) / spread;
+                pool = Mathf.Max(pool, Mathf.Exp(-dx * dx));
+            }
+
+            float rise = Mathf.Pow(1f - Mathf.Clamp01(v), 1.4f);   // light falls off up the face
+            return Mathf.Lerp(LampFloor, LampPeak, pool * (0.35f + 0.65f * rise)) ;
+        }
+
+        private static void PaintLamps(Texture2D map, int lamps, float level)
+        {
+            float day = Settings.Current.GuideGlow;
+            var px = new Color[map.width * map.height];
+            for (int y = 0; y < map.height; y++)
+            {
+                for (int x = 0; x < map.width; x++)
+                {
+                    float lit = LampLight((x + 0.5f) / map.width, (y + 0.5f) / map.height, lamps);
+                    px[y * map.width + x] = GlowColour(Mathf.Lerp(day, Mathf.Max(day, lit), level));
+                }
+            }
+
+            map.SetPixels(px);
+            map.Apply(false, false);
+        }
+
+        private static void RepaintLamps()
+        {
+            foreach (KeyValuePair<int, Texture2D> kv in LampMaps)
+            {
+                if (kv.Value != null)
+                {
+                    PaintLamps(kv.Value, kv.Key, LampLevelNow);
+                }
             }
         }
 
-        private static Texture2D _guideAciLit;
+        /// <summary>
+        /// Sign lamps switch on at dusk and off at dawn, like real ones on a light sensor: fully on from sunset to sunrise,
+        /// fading over half an hour either side. With day and night turned off it's always day, so they stay off.
+        /// </summary>
+        public static float LampLevel(bool dayNight, float hour, float sunrise, float sunset)
+        {
+            if (!dayNight)
+            {
+                return 0f;
+            }
 
-        /// <summary>A material showing a printed guide sign (reads as a reflective sign at night, like the Canada sign).</summary>
-        public static Material CreateGuideMaterial(Texture2D face)
+            const float Fade = 0.5f;
+            float afterDusk = Mathf.Clamp01((hour - (sunset - Fade)) / Fade);
+            float beforeDawn = Mathf.Clamp01(((sunrise + Fade) - hour) / Fade);
+            return Mathf.Max(afterDusk, beforeDawn);
+        }
+
+        /// <summary>Follows the game's clock; cheap to call often, only touches the texture when the level moves.</summary>
+        public static void UpdateLamps()
+        {
+            SimulationManager sim = ColossalFramework.Singleton<SimulationManager>.instance;
+            float level = LampLevel(sim.m_enableDayNight, sim.m_currentDayTimeHour, SimulationManager.SUNRISE_HOUR, SimulationManager.SUNSET_HOUR);
+            if (_lampLevel >= 0f && Mathf.Abs(level - _lampLevel) < 0.02f && level != 0f && level != 1f)
+            {
+                return;
+            }
+
+            if (level == _lampLevel)
+            {
+                return;
+            }
+
+            _lampLevel = level;
+            RepaintLamps();
+        }
+
+        /// <summary>
+        /// A material showing a printed guide sign. A little self-light stands in for headlights on a reflective sign at
+        /// night; too much and signs look as bright at night as by day (2.0 used 0.32). Set in the options.
+        /// </summary>
+        /// <param name="glow">An LED sign's own illumination map (its lit dots glow like a lane signal's), or null.</param>
+        public static Material CreateGuideMaterial(Texture2D face, Texture2D glow = null)
         {
             if (_guideAci == null)
             {
-                _guideAci = SolidTexture("GantryGuideACI", new Color(0f, 0f, 0.32f, 1f));
+                _guideAci = SolidTexture("GantryGuideACI", GlowColour(Settings.Current.GuideGlow));
             }
 
             var m = new Material(_shader) { name = "GantryGuideSign" };
             m.SetTexture("_MainTex", face);
             m.SetTexture("_XYSMap", _xysTex);
-            m.SetTexture("_ACIMap", _guideAci);
+            m.SetTexture("_ACIMap", glow ?? _guideAci);
             m.SetColor("_Color", Color.white);
             return m;
         }
@@ -275,8 +371,15 @@ namespace GantryTool.Render
             GuideCache.Release();
             DestroySafe(_guideAci);
             _guideAci = null;
-            DestroySafe(_guideAciLit);
-            _guideAciLit = null;
+            DestroySafe(_rust);
+            _rust = null;
+            foreach (Texture2D map in LampMaps.Values)
+            {
+                DestroySafe(map);
+            }
+
+            LampMaps.Clear();
+            _lampLevel = -1f;
             DestroySafe(Structure);
             DestroySafe(_mainTex);
             DestroySafe(_xysTex);
@@ -303,6 +406,133 @@ namespace GantryTool.Render
             _shader = null;
             Structure = null;
             _mainTex = _xysTex = _aciTex = null;
+        }
+
+        private static Texture2D _rust;
+
+        /// <summary>
+        /// Weathered steel: a tiling rust texture, drawn in code. Deep brown-orange rust, darker scale and patches where
+        /// it's worn through to grey steel, with streaks running down. Used in place of the plain steel texture for the
+        /// "Weathered" paint.
+        /// </summary>
+        public static Texture2D Rust
+        {
+            get
+            {
+                if (_rust == null)
+                {
+                    _rust = MakeRust(256);
+                }
+
+                return _rust;
+            }
+        }
+
+        private static Texture2D MakeRust(int size)
+        {
+            var px = new Color[size * size];
+            var rust = new Color(0.43f, 0.22f, 0.11f);
+            var deep = new Color(0.24f, 0.12f, 0.07f);
+            var orange = new Color(0.62f, 0.33f, 0.14f);
+            var steel = new Color(0.36f, 0.35f, 0.34f);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (float)x / size, v = (float)y / size;
+                    float blotch = Fbm(u, v, 6, 6, 1);       // big patches of darker and lighter rust
+                    float grain = Fbm(u, v, 48, 48, 7);      // fine pitting
+                    float streak = Fbm(u, v, 28, 3, 13);     // runs, stretched one way
+                    float worn = Fbm(u, v, 9, 9, 21);        // where steel shows through
+
+                    Color c = Color.Lerp(deep, rust, Mathf.SmoothStep(0.25f, 0.7f, blotch));
+                    c = Color.Lerp(c, orange, Mathf.Clamp01((streak - 0.58f) * 2.5f) * 0.6f);
+                    c = Color.Lerp(c, steel, Mathf.Clamp01((worn - 0.68f) * 4f) * 0.75f);
+                    float shade = 0.82f + 0.3f * grain;
+                    px[y * size + x] = new Color(c.r * shade, c.g * shade, c.b * shade, 1f);
+                }
+            }
+
+            var tex = new Texture2D(size, size, TextureFormat.ARGB32, true, false) { name = "GantryRust" };
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.filterMode = FilterMode.Trilinear;
+            tex.anisoLevel = 4;
+            tex.SetPixels(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>Value noise, 0-1, over the unit square in cellsX x cellsY cells, wrapping at its edges so it tiles.</summary>
+        private static float Fbm(float u, float v, int cellsX, int cellsY, int seed)
+        {
+            float sum = 0f, amp = 0.5f, norm = 0f;
+            for (int o = 0; o < 4; o++)
+            {
+                int px = cellsX << o, py = cellsY << o;
+                sum += amp * ValueNoise(u * px, v * py, px, py, seed + o * 31);
+                norm += amp;
+                amp *= 0.5f;
+            }
+
+            return sum / norm;
+        }
+
+        private static float ValueNoise(float x, float y, int px, int py, int seed)
+        {
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            int xa = Wrap(x0, px), xb = Wrap(x0 + 1, px), ya = Wrap(y0, py), yb = Wrap(y0 + 1, py);
+            float a = Hash(xa, ya, seed), b = Hash(xb, ya, seed), c = Hash(xa, yb, seed), d = Hash(xb, yb, seed);
+            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
+        }
+
+        private static int Wrap(int i, int period)
+        {
+            int m = i % period;
+            return m < 0 ? m + period : m;
+        }
+
+        private static float Hash(int x, int y, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1442695041);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0xffffff) / (float)0xffffff;
+            }
+        }
+
+        /// <summary>Changes the night glow of every unlit guide sign at once: they all share one illumination map.</summary>
+        public static void SetGuideGlow(float glow)
+        {
+
+            Fill(_guideAci, glow);
+            RepaintLamps(); // lamps off by day match the unlit signs
+        }
+
+        private static void Fill(Texture2D tex, float glow)
+        {
+            if (tex == null)
+            {
+                return;
+            }
+
+            var pixels = new Color[tex.width * tex.height];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = GlowColour(glow);
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+        }
+
+        private static Color GlowColour(float glow)
+        {
+            return new Color(0f, 0f, Mathf.Clamp01(glow), 1f);
         }
 
         private static Texture2D SolidTexture(string name, Color color)

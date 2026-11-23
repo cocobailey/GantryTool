@@ -105,6 +105,7 @@ namespace GantryTool.Data
             {
                 GantryTool.Detect.GuideRoadWatch.Tick(Time.realtimeSinceStartup);
                 LiveSigns.Tick(Time.realtimeSinceStartup);
+                GantryTool.Render.GantryMaterials.UpdateLamps();
             }
             catch (Exception e)
             {

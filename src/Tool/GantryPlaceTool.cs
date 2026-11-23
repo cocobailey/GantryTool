@@ -1214,7 +1214,7 @@ namespace GantryTool.Tool
             }
             else if (_headGantryId != 0 && _headLane >= 0 && _headGantryId == _selHeadGantry && _headLane == _selHeadLane)
             {
-                text = _hoverHeadResize ? "Drag to resize this signal" : "Drag to shift this signal";
+                text = HeadRef.IsGuide(_headLane) ? "Drag to move this sign" : _hoverHeadResize ? "Drag to resize this signal" : "Drag to shift this signal";
             }
             else if (_headGantryId != 0 && _headLane >= 0)
             {

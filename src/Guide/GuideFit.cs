@@ -491,6 +491,43 @@ namespace GantryTool.Guide
         }
 
         /// <summary>True for the strip that carries a road's name across all the signs on a side of a gantry.</summary>
+        /// <summary>On a design: how far (metres) the player raised the sign above where it would hang, to clear signals.</summary>
+        public const string LiftKey = "lift";
+        public const float MaxLift = 3f;
+
+        /// <summary>A design's lift, read without parsing the whole design (it's asked for on every rebuild).</summary>
+        public static float Lift(string design)
+        {
+            if (design == null)
+            {
+                return 0f;
+            }
+
+            string key = "\"" + LiftKey + "\"";
+            int at = design.IndexOf(key, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return 0f;
+            }
+
+            int i = design.IndexOf(':', at + key.Length);
+            if (i < 0)
+            {
+                return 0f;
+            }
+
+            int end = ++i;
+            while (end < design.Length && (char.IsDigit(design[end]) || design[end] == '.' || design[end] == '-' || design[end] == ' ' || design[end] == 'E' || design[end] == 'e' || design[end] == '+'))
+            {
+                end++;
+            }
+
+            float value;
+            return float.TryParse(design.Substring(i, end - i).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value)
+                ? Mathf.Clamp(value, 0f, MaxLift)
+                : 0f;
+        }
+
         public static bool IsBanner(string design)
         {
             return design != null && design.IndexOf("\"" + BannerKey + "\"", StringComparison.Ordinal) >= 0;

@@ -108,6 +108,50 @@ namespace GantryTool.Guide
             return line;
         }
 
+        /// <summary>The amber that message signs' LED text starts in.</summary>
+        public const string DefaultLedColour = "#ffb000";
+
+        /// <summary>
+        /// Gives every LED line on a sign, on every one of its messages, the colour <paramref name="colour"/>. Message
+        /// signs set a colour on each line, so the sign's own text colour alone wouldn't change them.
+        /// </summary>
+        public static void RecolourLed(Dictionary<string, object> doc, string colour)
+        {
+            Recolour(Json.Arr(doc, "items"), colour);
+            List<object> pages = Json.Arr(doc, PagesKey);
+            if (pages != null)
+            {
+                foreach (object page in pages)
+                {
+                    Recolour(page as List<object>, colour);
+                }
+            }
+        }
+
+        private static void Recolour(List<object> items, string colour)
+        {
+            if (items == null)
+            {
+                return;
+            }
+
+            foreach (object o in items)
+            {
+                var item = o as Dictionary<string, object>;
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (Json.Has(item, GuideRenderer.LedKey))
+                {
+                    item["color"] = colour;
+                }
+
+                Recolour(Json.Arr(item, "items"), colour);
+            }
+        }
+
         private static Dictionary<string, object> FirstText(List<object> items)
         {
             if (items != null)

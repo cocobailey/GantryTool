@@ -33,6 +33,10 @@ namespace GantryTool.Tests
             Run("live signs: what counts as heavy traffic can be set", HeavyTrafficSetting);
             Run("guide signs: pictures claiming to be huge, and unreadable designs", GuideBadInput);
             Run("guide signs: a message sign changes between its messages", GuideMessagePages);
+            Run("guide signs: a message sign's text colour reaches every message", GuideMessageColour);
+            Run("guide signs: clear of big signal boxes, and raised by hand", GuideClearOfBigSignals);
+            Run("guide signs: lamps on at night, off by day", GuideLampSchedule);
+            Run("guide signs: LED messages glow, printed signs don't, lamps light in pools", GuideGlowMaps);
             Run("guide signs: variable message signs in every country", GuideMessageSigns);
             Run("guide signs: packs of saved signs", GuideSignPacks);
             Run("guide signs: the country follows the signal style", GuideCountryFromStyle);
@@ -1286,6 +1290,77 @@ namespace GantryTool.Tests
             Check(GantryTool.Render.GuideMeshBuilder.MidY(g, second) < over - 0.5f, "signs facing the other way don't count");
         }
 
+        private static void GuideClearOfBigSignals()
+        {
+            // A shallow truss with big boxes: the boxes stick up above the truss, and a sign standing on it covered them.
+            // (The gantry-wide box size is kept to the truss; a box resized on its own isn't.)
+            var g = new Gantry { Start = new Vector3(0f, 0f, 0f), End = new Vector3(30f, 0f, 0f), BeamBottomY = 8f, BeamDepth = 1.0f };
+            g.Lanes.Add(new GantryTool.Detect.GantryLane { Offset = 5f, Width = 3.6f, TravelSign = 1 });
+            g.Overrides.Add(new SignalOverride { Offset = 5f, Minus = SignalSymbol.Auto, Plus = SignalSymbol.Auto, Sign = 1, Size = 1.5f });
+            float along, size;
+            GantryTool.Render.SignalMeshBuilder.HeadLayout(g.Lanes, g.Overrides, g.ExtraHeads, 0, g.SignalSize, g.BeamDepth, g.Span, out along, out size);
+            GuideHead sign = SizedSign(1, "pull-through");
+            sign.Along = 5f;
+            g.GuideSigns.Add(sign);
+            float boxTop = GantryTool.Render.SignalMeshBuilder.HeadCentreY(g.BeamBottomY, g.BeamDepth, size) + size * 0.5f;
+            GantryTool.Guide.GuidePlacement p = GantryTool.Render.GuideMeshBuilder.Place(g, sign);
+            float bottom = GantryTool.Render.GuideMeshBuilder.MidY(g, sign) - p.HeightMetres * 0.5f;
+            Check(boxTop > g.BeamBottomY + g.BeamDepth && bottom >= boxTop, "a sign over a box taller than the truss stands above the box (box top " + boxTop + ", sign bottom " + bottom + ")");
+
+            // Raised by hand.
+            float before = GantryTool.Render.GuideMeshBuilder.MidY(g, sign);
+            Dictionary<string, object> doc = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(sign.Design);
+            doc[GantryTool.Guide.GuideFit.LiftKey] = 0.75;
+            sign.Design = GantryTool.Guide.Json.Write(doc);
+            g.GuideSigns[0] = sign;
+            g.GuidePlacements.Clear();
+            Check(Mathf.Abs(GantryTool.Render.GuideMeshBuilder.MidY(g, sign) - before - 0.75f) < 0.01f, "raising a sign lifts it by that much");
+            Check(GantryTool.Guide.GuideFit.Lift("{\"lift\": 9}") == GantryTool.Guide.GuideFit.MaxLift && GantryTool.Guide.GuideFit.Lift("{}") == 0f && GantryTool.Guide.GuideFit.Lift("{\"lift\":1.25,\"x\":2}") == 1.25f, "lift is read from a design, within limits");
+        }
+
+        private static void GuideGlowMaps()
+        {
+            foreach (string country in new[] { "us", "ca", "uk", "nl", "de", "au" })
+            {
+                Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template(country, "message");
+                GantryTool.Guide.GuideSign s = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+                var upright = new Color32[s.Pixels.Length];
+                for (int y = 0; y < s.PixelHeight; y++)
+                {
+                    Array.Copy(s.Pixels, y * s.PixelWidth, upright, (s.PixelHeight - 1 - y) * s.PixelWidth, s.PixelWidth);
+                }
+
+                Color32[] glow = GantryTool.Render.GuideCache.LedGlow(doc, s, upright);
+                int lit = 0, total = glow != null ? glow.Length : 1;
+                if (glow != null)
+                {
+                    foreach (Color32 c in glow)
+                    {
+                        lit += c.b > 200 ? 1 : 0;
+                    }
+                }
+
+                Check(glow != null && lit > 50 && lit < total / 3, country + " message sign: its lit dots glow, the rest doesn't (" + lit + " of " + total + ")");
+            }
+
+            Dictionary<string, object> printed = GantryTool.Guide.GuideAssets.Template("us", "pull-through");
+            GantryTool.Guide.GuideSign p = GantryTool.Guide.GuideRenderer.Render(printed, 256, 4f);
+            Check(GantryTool.Render.GuideCache.LedGlow(printed, p, p.Pixels) == null, "a printed sign has no LED glow");
+
+            float overLamp = GantryTool.Render.GantryMaterials.LampLight(1f / 6f, 0f, 3), between = GantryTool.Render.GantryMaterials.LampLight(1f / 3f, 0.95f, 3);
+            Check(overLamp > between + 0.25f, "lamps: bright just above a lamp, dimmer up the sign between lamps (" + overLamp + " vs " + between + ")");
+            Check(GantryTool.Render.GantryMaterials.LampLight(0.5f, 0f, 1) > GantryTool.Render.GantryMaterials.LampLight(0.5f, 1f, 1), "and brighter at the bottom than the top");
+        }
+
+        private static void GuideLampSchedule()
+        {
+            Func<float, float> at = h => GantryTool.Render.GantryMaterials.LampLevel(true, h, 5f, 20f);
+            Check(at(12f) == 0f && at(2f) == 1f && at(22f) == 1f, "off at noon, on in the night");
+            Check(at(19.75f) > 0f && at(19.75f) < 1f && at(5.25f) > 0f && at(5.25f) < 1f, "fading at dusk and dawn");
+            Check(at(19f) == 0f && at(6f) == 0f, "off well before dusk and after dawn");
+            Check(GantryTool.Render.GantryMaterials.LampLevel(false, 22f, 5f, 20f) == 0f, "with day and night turned off it's always day");
+        }
+
         private static void GuideCountries()
         {
             List<string> ids = GantryTool.Guide.GuideAssets.Ids();
@@ -1909,6 +1984,37 @@ namespace GantryTool.Tests
             }
 
             return words;
+        }
+
+        private static void GuideMessageColour()
+        {
+            foreach (string country in new[] { "us", "ca", "uk", "nl", "de", "au" })
+            {
+                Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template(country, "message");
+                GantryTool.Guide.GuidePages.Add(doc)["text"] = "TWO";
+                GantryTool.Guide.GuidePages.RecolourLed(doc, "#00ff00");
+                doc = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(GantryTool.Guide.Json.Write(doc));
+                foreach (int page in new[] { 0, 1 })
+                {
+                    GantryTool.Guide.GuidePages.SwitchTo(doc, page);
+                    GantryTool.Guide.GuideSign s = GantryTool.Guide.GuideRenderer.Render(doc);
+                    int green = 0, amber = 0;
+                    foreach (Color32 c in s.Pixels)
+                    {
+                        if (c.g > 200 && c.r < 60 && c.b < 60)
+                        {
+                            green++;
+                        }
+
+                        if (c.r > 200 && c.g > 120 && c.g < 200 && c.b < 40)
+                        {
+                            amber++;
+                        }
+                    }
+
+                    Check(green > 50 && amber == 0, country + " message " + (page + 1) + " drawn in the new colour (" + green + " green, " + amber + " amber dots)");
+                }
+            }
         }
 
         private static void GuideMessagePages()

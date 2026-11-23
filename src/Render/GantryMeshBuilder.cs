@@ -467,7 +467,7 @@ namespace GantryTool.Render
                     Verts.Add(line[i] + n * radius);
                     Normals.Add(n);
                     Tangents.Add(new Vector4(along.x, along.y, along.z, 1f));
-                    Uvs.Add(new Vector2((float)k / TubeSides, i));
+                    Uvs.Add(SurfaceUv(line[i] + n * radius));
                 }
             }
 
@@ -494,14 +494,15 @@ namespace GantryTool.Render
             Verts.Add(centre);
             Normals.Add(outward);
             Tangents.Add(t);
-            Uvs.Add(Vector2.zero);
+            Uvs.Add(SurfaceUv(centre));
             for (int k = 0; k <= TubeSides; k++)
             {
                 float a = 2f * Mathf.PI * k / TubeSides;
-                Verts.Add(centre + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * radius);
+                Vector3 p = centre + (side * Mathf.Cos(a) + up * Mathf.Sin(a)) * radius;
+                Verts.Add(p);
                 Normals.Add(outward);
                 Tangents.Add(t);
-                Uvs.Add(Vector2.zero);
+                Uvs.Add(SurfaceUv(p));
             }
 
             for (int k = 0; k < TubeSides; k++)
@@ -574,6 +575,18 @@ namespace GantryTool.Render
             AddQuad(b - r - u, b + r - u, b + r + u, b - r + u, axis, right);
         }
 
+        /// <summary>
+        /// Texture coordinates from position: a texture (the weathered steel's rust) tiles evenly along beams, posts and
+        /// diagonals alike, at <see cref="SurfaceTile"/> metres a repeat. Plain paints use a solid texture, so it changes
+        /// nothing for them.
+        /// </summary>
+        public static Vector2 SurfaceUv(Vector3 p)
+        {
+            return new Vector2((p.x + p.z) / SurfaceTile, (p.y + 0.37f * p.x - 0.61f * p.z) / SurfaceTile);
+        }
+
+        public const float SurfaceTile = 2.5f;
+
         /// <summary>Quad with a flat normal; winding is fixed up so the front face matches the normal.</summary>
         private static void AddQuad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 normal, Vector3 tangent)
         {
@@ -590,10 +603,10 @@ namespace GantryTool.Render
                 Tangents.Add(t);
             }
 
-            Uvs.Add(new Vector2(0f, 0f));
-            Uvs.Add(new Vector2(1f, 0f));
-            Uvs.Add(new Vector2(1f, 1f));
-            Uvs.Add(new Vector2(0f, 1f));
+            Uvs.Add(SurfaceUv(p0));
+            Uvs.Add(SurfaceUv(p1));
+            Uvs.Add(SurfaceUv(p2));
+            Uvs.Add(SurfaceUv(p3));
 
             // Unity front faces are clockwise seen from the front, which is the side
             // Vector3.Cross(p1 - p0, p2 - p0) points to (same rule RecalculateNormals uses).

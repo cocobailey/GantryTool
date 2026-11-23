@@ -19,6 +19,8 @@ namespace GantryTool
         public float RoadClearance = 5.5f;     // 1.0 setting; only used to convert 1.0 gantries
         public float SignalSize = 1.2f;        // LED face edge (m), clamped to fit the truss
         public float TrussBrightness = 0.62f;  // grey level of the steel
+        public float GuideGlow = DefaultGuideGlow; // how much guide signs without lamps light themselves at night, 0-0.6 (2.0 used 0.32)
+        public const float DefaultGuideGlow = 0.08f;
         public float GridPadding = 128f;       // road search padding (m) for long modded segments
         public bool DebugLogging;              // per-lane scan details in the log
         public bool UseTmpeRestrictions = true; // TM:PE: banned lanes -> red X, bus-only lanes -> diamond

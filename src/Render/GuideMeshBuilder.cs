@@ -16,6 +16,7 @@ namespace GantryTool.Render
         public List<GuideTab> Tabs;
         public List<GuidePart> Parts;
         public Texture2D Texture;
+        public Texture2D Glow;      // LED signs: which pixels light up; null for printed signs
         public Material Material;
     }
 
@@ -40,6 +41,7 @@ namespace GantryTool.Render
             public int Generation;
             public GuideSign Sign;
             public Color32[] Pixels;
+            public Color32[] Glow;
             public Exception Error;
             public long Milliseconds;
         }
@@ -127,6 +129,7 @@ namespace GantryTool.Render
 
                     done.Sign = GuideRenderer.Render(doc, MaxPixels, PixelsPerUnit);
                     done.Pixels = Upright(done.Sign);
+                    done.Glow = LedGlow(doc, done.Sign, done.Pixels);
                 }
                 catch (Exception ex)
                 {
@@ -178,7 +181,7 @@ namespace GantryTool.Render
                 else
                 {
                     var watch = Stopwatch.StartNew();
-                    e = Bake(d.Sign, d.Pixels);
+                    e = Bake(d.Sign, d.Pixels, d.Glow);
                     Log.Debug("Baked guide sign: " + d.Sign.PixelWidth + " x " + d.Sign.PixelHeight + " px, drawn in " + d.Milliseconds + " ms, uploaded in " + watch.ElapsedMilliseconds + " ms");
                 }
 
@@ -220,9 +223,10 @@ namespace GantryTool.Render
         private static int _reportedCount = -1;
         private static long _slowestDraw;
 
-        private static GuideCacheEntry Bake(GuideSign sign, Color32[] pixels)
+        private static GuideCacheEntry Bake(GuideSign sign, Color32[] pixels, Color32[] glow)
         {
             Texture2D tex = ToTexture(pixels, sign.PixelWidth, sign.PixelHeight);
+            Texture2D lit = glow != null ? ToTexture(glow, sign.PixelWidth, sign.PixelHeight) : null;
             return new GuideCacheEntry
             {
                 Width = sign.Width,
@@ -234,7 +238,8 @@ namespace GantryTool.Render
                 Tabs = sign.Tabs,
                 Parts = sign.Parts,
                 Texture = tex,
-                Material = GantryMaterials.CreateGuideMaterial(tex)
+                Glow = lit,
+                Material = GantryMaterials.CreateGuideMaterial(tex, lit)
             };
         }
 
@@ -311,6 +316,88 @@ namespace GantryTool.Render
         private static Texture2D ToTexture(GuideSign sign)
         {
             return ToTexture(Upright(sign), sign.PixelWidth, sign.PixelHeight);
+        }
+
+        /// <summary>
+        /// An illumination map for a sign with LED text (message signs): the lit dots glow like a lane signal's, day and
+        /// night; the rest of the sign doesn't. Null for a sign with no LED parts. Same layout as <see cref="Upright"/>.
+        /// Worker thread.
+        /// </summary>
+        public static Color32[] LedGlow(Dictionary<string, object> doc, GuideSign sign, Color32[] upright)
+        {
+            int w = sign.PixelWidth, h = sign.PixelHeight;
+            if (sign.Parts == null || w <= 0 || h <= 0 || sign.Width <= 0f || sign.Height <= 0f)
+            {
+                return null;
+            }
+
+            float sx = w / sign.Width, sy = h / sign.Height;
+            Color32[] glow = null;
+            foreach (GuidePart part in sign.Parts)
+            {
+                Dictionary<string, object> item = ItemAt(doc, part.Path);
+                if (item == null || !Json.Has(item, GuideRenderer.LedKey))
+                {
+                    continue;
+                }
+
+                if (glow == null)
+                {
+                    glow = new Color32[w * h];
+                    for (int i = 0; i < glow.Length; i++)
+                    {
+                        glow[i] = new Color32(0, 0, 0, 255);
+                    }
+                }
+
+                int x0 = Mathf.Clamp(Mathf.FloorToInt(part.X * sx), 0, w), x1 = Mathf.Clamp(Mathf.CeilToInt((part.X + part.W) * sx), 0, w);
+                int y0 = Mathf.Clamp(Mathf.FloorToInt(part.Y * sy), 0, h), y1 = Mathf.Clamp(Mathf.CeilToInt((part.Y + part.H) * sy), 0, h);
+                for (int y = y0; y < y1; y++)
+                {
+                    int row = (h - 1 - y) * w;
+                    for (int x = x0; x < x1; x++)
+                    {
+                        Color32 c = upright[row + x];
+                        float bright = Mathf.Max(c.r, Mathf.Max(c.g, c.b)) / 255f;
+                        // Lit dots full on; unlit ones (a seventh as bright) barely.
+                        byte b = (byte)(255f * Mathf.Clamp01((bright - 0.1f) / 0.55f));
+                        if (b > glow[row + x].b)
+                        {
+                            glow[row + x] = new Color32(0, 0, b, 255);
+                        }
+                    }
+                }
+            }
+
+            return glow;
+        }
+
+        /// <summary>The item a part was drawn from: <paramref name="path"/> is indices through "items", like "2/0".</summary>
+        private static Dictionary<string, object> ItemAt(Dictionary<string, object> doc, string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return null;
+            }
+
+            Dictionary<string, object> at = doc;
+            foreach (string step in path.Split('/'))
+            {
+                int i;
+                List<object> items = Json.Arr(at, "items");
+                if (items == null || !int.TryParse(step, out i) || i < 0 || i >= items.Count)
+                {
+                    return null;
+                }
+
+                at = items[i] as Dictionary<string, object>;
+                if (at == null)
+                {
+                    return null;
+                }
+            }
+
+            return at;
         }
 
         private static Color32[] Upright(GuideSign sign)
@@ -420,6 +507,10 @@ namespace GantryTool.Render
             {
                 UnityEngine.Object.Destroy(e.Material);
                 UnityEngine.Object.Destroy(e.Texture);
+                if (e.Glow != null)
+                {
+                    UnityEngine.Object.Destroy(e.Glow);
+                }
             }
         }
     }
@@ -466,7 +557,10 @@ namespace GantryTool.Render
         /// </summary>
         private const float BannerGap = 0.08f;
 
-        /// <summary>Also gives the lowest a sign standing on top may come down to: the truss, or any beacon on a signal it's over.</summary>
+        /// <summary>
+        /// Also gives the lowest a sign standing on top may come down to: the top of the truss, or the top of any signal it's
+        /// over (signal boxes bigger than the truss stick up above it), and of that signal's beacon.
+        /// </summary>
         private static bool Clashes(Gantry g, sbyte side, out float floor)
         {
             floor = g.BeamBottomY + g.BeamDepth - OnTopOverlap;
@@ -498,11 +592,9 @@ namespace GantryTool.Render
                             Mathf.Abs(along - headAlong) < (width + size) * 0.5f + SignalClearance)
                         {
                             clash = true;
+                            float top = SignalMeshBuilder.HeadCentreY(g.BeamBottomY, g.BeamDepth, size) + size * 0.5f;
                             float beacon = SignalMeshBuilder.BeaconAbove(minus, plus, style, size);
-                            if (beacon > 0f)
-                            {
-                                floor = Mathf.Max(floor, SignalMeshBuilder.HeadCentreY(g.BeamBottomY, g.BeamDepth, size) + size * 0.5f + beacon + BeaconGap);
-                            }
+                            floor = Mathf.Max(floor, top + (beacon > 0f ? beacon + BeaconGap : SignalGap));
                         }
                     }
                 }
@@ -512,6 +604,7 @@ namespace GantryTool.Render
         }
 
         private const float BeaconGap = 0.06f;
+        private const float SignalGap = 0.04f;   // between the top of a signal box and a sign standing over it
 
         /// <summary>
         /// Height of a panel's centre: mounted on the truss, or standing on top of it to stay clear of a signal.
@@ -544,7 +637,7 @@ namespace GantryTool.Render
                     if (s.Side == h.Side && !GuideFit.IsBanner(s.Design))
                     {
                         GuidePlacement q = Place(g, s);
-                        top = Mathf.Max(top, CentreY(g, q.PanelMetres, clear, floor) + q.PanelMetres * 0.5f + (q.HeightMetres - q.PanelMetres));
+                        top = Mathf.Max(top, CentreY(g, q.PanelMetres, clear, floor) + GuideFit.Lift(s.Design) + q.PanelMetres * 0.5f + (q.HeightMetres - q.PanelMetres));
                     }
                 }
 
@@ -554,7 +647,7 @@ namespace GantryTool.Render
                 }
             }
 
-            return CentreY(g, p.PanelMetres, clear, floor) + (p.HeightMetres - p.PanelMetres) * 0.5f;
+            return CentreY(g, p.PanelMetres, clear, floor) + GuideFit.Lift(h.Design) + (p.HeightMetres - p.PanelMetres) * 0.5f;
         }
 
         /// <summary>A sign's placement; all of a gantry's are remembered until a sign, or the lanes, change. Main thread.</summary>
@@ -682,13 +775,24 @@ namespace GantryTool.Render
                 {
                     AddBrackets(back, g, along, width, dir, normal, midY);
                 }
+                else if (midY - placed.HeightMetres * 0.5f > g.BeamBottomY + g.BeamDepth + 0.02f)
+                {
+                    // Raised, or standing over a signal box taller than the truss: posts carry it up from the steel.
+                    AddPosts(back, g, along, width, dir, normal, standoff, midY);
+                }
 
                 if (g.SignLights)
                 {
                     AddLamps(back, centre, dir, normal, width, placed.PanelMetres);
                 }
 
-                g.GuideDraws.Add(new GuideDraw { Mesh = face.ToMesh("GantryGuideFace"), Material = e.Material });
+                g.GuideDraws.Add(new GuideDraw
+                {
+                    Mesh = face.ToMesh("GantryGuideFace"),
+                    Material = e.Material,
+                    Lamps = g.SignLights ? LampCount(width) : 0,
+                    Led = e.Glow != null
+                });
             }
 
             g.GuideBackMesh = back.Verts.Count > 0 ? back.ToMesh("GantryGuideBack") : null;
@@ -702,7 +806,7 @@ namespace GantryTool.Render
         /// <summary>Small lamps on arms along a sign's bottom edge, reaching out in front of it.</summary>
         private static void AddLamps(MeshData back, Vector3 centre, Vector3 dir, Vector3 normal, float width, float panel)
         {
-            int lamps = Mathf.Max(1, Mathf.RoundToInt(width / LampEvery));
+            int lamps = LampCount(width);
             for (int i = 0; i < lamps; i++)
             {
                 Vector3 foot = centre + dir * (width * ((i + 0.5f) / lamps - 0.5f)) + Vector3.down * (panel * 0.5f + 0.03f);
@@ -713,6 +817,12 @@ namespace GantryTool.Render
         }
 
         private const float LampEvery = 2.2f, LampReach = 0.55f;
+
+        /// <summary>How many lamps a sign this wide (metres) gets.</summary>
+        public static int LampCount(float width)
+        {
+            return Mathf.Max(1, Mathf.RoundToInt(width / LampEvery));
+        }
         private const float RailGap = 0.14f;   // between the steel and a sign's back, where its rails run
 
         private static bool Railed(Gantry g)
@@ -743,6 +853,24 @@ namespace GantryTool.Render
                     float from = g.Look == GantryShape.TriChord && g.Type != GantryShape.OnBridge && y == high ? 0f : reach - 0.05f;
                     back.Bar(chord + normal * from, foot + Vector3.up * (bottom + y), BracketSize * 0.8f, dir);
                 }
+            }
+        }
+
+        /// <summary>A sign raised off a box truss stands on two posts from the top of the truss up behind it.</summary>
+        private static void AddPosts(MeshData back, Gantry g, float along, float width, Vector3 dir, Vector3 normal, float standoff, float signY)
+        {
+            float from = g.BeamBottomY + g.BeamDepth - 0.05f - g.Origin.y, to = signY - g.Origin.y;
+            if (to <= from)
+            {
+                return;
+            }
+
+            float behind = standoff - Depth - BracketSize * 0.5f;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                Vector3 line = SignalMeshBuilder.HeadCentre(g.Start, g.End, g.BeamBottomY, g.BeamDepth, along + i * width * 0.3f) - g.Origin;
+                Vector3 foot = new Vector3(line.x, 0f, line.z) + normal * behind;
+                back.Bar(foot + Vector3.up * from, foot + Vector3.up * to, BracketSize, dir);
             }
         }
 
@@ -899,8 +1027,8 @@ namespace GantryTool.Render
             public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
             {
                 var t = new Vector4(1f, 0f, 0f, 1f);
-                var uv = new Vector2(0.5f, 0.5f);
-                int ia = Add(a, n, t, uv), ib = Add(b, n, t, uv), ic = Add(c, n, t, uv), id = Add(d, n, t, uv);
+                int ia = Add(a, n, t, GantryMeshBuilder.SurfaceUv(a)), ib = Add(b, n, t, GantryMeshBuilder.SurfaceUv(b));
+                int ic = Add(c, n, t, GantryMeshBuilder.SurfaceUv(c)), id = Add(d, n, t, GantryMeshBuilder.SurfaceUv(d));
                 Tri(ia, ib, ic, n);
                 Tri(ia, ic, id, n);
             }

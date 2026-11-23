@@ -10,7 +10,7 @@ namespace GantryTool
 {
     public sealed class Mod : IUserMod
     {
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.0-dev1";
 
         public string Name => "Gantry and Signs Tool";
 
@@ -61,16 +61,11 @@ namespace GantryTool
                 AddCheckbox(newGroup, "New gantries have no red Xs on the back of signals", s.NewNoRedXs,
                     "Signal backs show nothing instead of a red X, on new gantries.",
                     v => s.NewNoRedXs = v);
-                newGroup.AddSlider("New guide signs' text and symbol size (%)", GuideData.MinScale * 100f, GuideData.MaxScale * 100f, 5f, UnityEngine.Mathf.Clamp(s.NewSignSize, GuideData.MinScale, GuideData.MaxScale) * 100f, v =>
-                {
-                    s.NewSignSize = v / 100f;
-                    Settings.Current.Save();
-                });
-                newGroup.AddSlider("Heavy traffic: cars this far under the limit (%)", 10f, 90f, 5f, s.SlowTraffic, v =>
-                {
-                    s.SlowTraffic = (int)v;
-                    Settings.Current.Save();
-                });
+                AddSlider(newGroup, "New guide signs' size", GuideData.MinScale * 100f, GuideData.MaxScale * 100f, 5f,
+                    UnityEngine.Mathf.Clamp(s.NewSignSize, GuideData.MinScale, GuideData.MaxScale) * 100f, "%",
+                    "Text and symbol size of new guide signs.", v => s.NewSignSize = v / 100f, false);
+                AddSlider(newGroup, "Heavy traffic", 10f, 90f, 5f, s.SlowTraffic, "% under the limit",
+                    "Speed signals drop when cars drive this far under the limit.", v => s.SlowTraffic = (int)v, false);
                 AddCheckbox(newGroup, "Fill in road names on new guide signs", s.AutoFillSigns,
                     "New guide signs start with the nearby road names.",
                     v => s.AutoFillSigns = v);
@@ -79,7 +74,7 @@ namespace GantryTool
                     v => s.LiveRoadNames = v);
                 List<string> countries = GantryTool.Guide.GuideAssets.Ids();
                 var countryNames = new string[countries.Count + 1];
-                countryNames[0] = "Same as the default lane signals";
+                countryNames[0] = "Match the signal style";
                 for (int c = 0; c < countries.Count; c++)
                 {
                     countryNames[c + 1] = GantryTool.Guide.GuideThemes.Name(countries[c]);
@@ -94,6 +89,9 @@ namespace GantryTool
                     }
                 });
                 GantryTool.UI.DropdownToggle.Attach(countryDrop);
+                // Wide enough for "Australia and New Zealand"; the options' dropdowns are sized for short words.
+                countryDrop.width = UnityEngine.Mathf.Max(countryDrop.width, 360f);
+                countryDrop.listWidth = (int)countryDrop.width;
                 var typeDrop = (UIDropDown)newGroup.AddDropdown("New gantry type", GantryShape.Names, GantryShape.Valid(s.NewGantryType), index =>
                 {
                     if (index >= 0 && index < GantryShape.Count)
@@ -155,6 +153,12 @@ namespace GantryTool
                     {
                         s.TrussBrightness = v;
                         GantryMaterials.SetTrussBrightness(v);
+                    }, false);
+                AddSlider(allGroup, "Guide sign glow at night", 0f, 60f, 1f, s.GuideGlow * 100f, "%",
+                    "How bright guide signs without lamps look at night. Signs with lamps stay lit.", v =>
+                    {
+                        s.GuideGlow = v / 100f;
+                        GantryMaterials.SetGuideGlow(s.GuideGlow);
                     }, false);
 
                 UIHelperBase tmpeGroup = helper.AddGroup("TM:PE");

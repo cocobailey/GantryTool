@@ -106,6 +106,8 @@ namespace GantryTool.Data
     {
         public Mesh Mesh;
         public Material Material;
+        public int Lamps;    // lamps along its bottom edge (0 = none): lights the face in pools at night
+        public bool Led;     // an LED sign, lit by its own glow map; lamps don't change it
     }
 
     public sealed class RampBeacon
