@@ -32,6 +32,7 @@ namespace GantryTool.Data
         public byte Paint;                       // GantryShape: what colour the steel is
         public bool Catwalk;                     // a walkway along the beam
         public bool SignLights;                  // lamps on its guide signs, which show up better at night
+        public bool Flashers;                    // UK-style lamps at a signal's corners, flashing while it shows a restriction
         public bool LiveSpeed;                   // speed limits on its signals drop in heavy traffic
         public readonly List<FaceMessages> Messages = new List<FaceMessages>();
         public readonly Dictionary<int, int> LiveSteps = new Dictionary<int, int>(); // not saved: how heavy traffic is, by road and direction (TrafficMeter.Key)
@@ -48,6 +49,7 @@ namespace GantryTool.Data
         public Mesh Mesh;
         public Mesh SignalMesh;
         public Mesh BlinkMesh;
+        public Mesh FlashMesh;                   // lit flasher lenses: submesh 0 = top pairs, 1 = bottom pairs
         public readonly List<RampBeacon> RampBeacons = new List<RampBeacon>(); // lit lenses of linked ramp signs
         public Vector3 Origin;
         public Bounds Bounds;

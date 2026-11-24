@@ -38,6 +38,7 @@ namespace GantryTool.Render
         private static readonly Color White = new Color(1f, 1f, 1f, 1f);
         private static readonly Color Amber = new Color(1f, 0.62f, 0.08f, 1f);
         private static readonly Color AmberUnlit = new Color(0.22f, 0.13f, 0.03f, 1f);
+        private static readonly Color LampRed = new Color(1f, 0.12f, 0.08f, 1f);
         private static readonly Color Clear = new Color(0f, 0f, 0f, 0f); // "not lit" marker in LED colour grids
 
         private const int PreviewMip = 2; // 256 px tiles -> 64 px previews
@@ -110,7 +111,11 @@ namespace GantryTool.Render
 
             if (spec.Kind == TileKind.Lamp)
             {
-                PaintLamp(spec.Shown == 1, mainPx, aciPx, width, x0, y0);
+                int q = Tile / 2;
+                PaintLamp(SignAtlas.Lens.Off, mainPx, aciPx, width, x0, y0, q);
+                PaintLamp(SignAtlas.Lens.Amber, mainPx, aciPx, width, x0 + q, y0, q);
+                PaintLamp(SignAtlas.Lens.Red, mainPx, aciPx, width, x0, y0 + q, q);
+                PaintLamp(SignAtlas.Lens.Amber, mainPx, aciPx, width, x0 + q, y0 + q, q);
                 return;
             }
 
@@ -639,17 +644,20 @@ namespace GantryTool.Render
         }
 
         /// <summary>A round amber beacon lens: lit (glowing) or unlit, on a housing-coloured square.</summary>
-        private static void PaintLamp(bool lit, Color[] mainPx, Color[] aciPx, int width, int x0, int y0)
+        private static void PaintLamp(SignAtlas.Lens kind, Color[] mainPx, Color[] aciPx, int width, int x0, int y0, int size)
         {
-            for (int y = 0; y < Tile; y++)
+            bool lit = kind != SignAtlas.Lens.Off;
+            Color colour = kind == SignAtlas.Lens.Red ? LampRed : Amber;
+            Color core = kind == SignAtlas.Lens.Red ? new Color(1f, 0.6f, 0.5f, 1f) : new Color(1f, 0.9f, 0.6f, 1f);
+            for (int y = 0; y < size; y++)
             {
-                for (int x = 0; x < Tile; x++)
+                for (int x = 0; x < size; x++)
                 {
-                    float du = (x + 0.5f) / Tile - 0.5f, dv = (y + 0.5f) / Tile - 0.5f;
+                    float du = (x + 0.5f) / size - 0.5f, dv = (y + 0.5f) / size - 0.5f;
                     float r = Mathf.Sqrt(du * du + dv * dv);
-                    float cover = Mathf.Clamp01((0.42f - r) * Tile + 0.5f);
+                    float cover = Mathf.Clamp01((0.42f - r) * size + 0.5f);
                     // Lit lenses are brighter in the middle, like a bulb behind a dome.
-                    Color lens = lit ? Color.Lerp(Amber, new Color(1f, 0.9f, 0.6f, 1f), Mathf.Clamp01(1f - r / 0.25f)) : AmberUnlit;
+                    Color lens = lit ? Color.Lerp(colour, core, Mathf.Clamp01(1f - r / 0.25f)) : AmberUnlit;
                     int i = (y0 + y) * width + x0 + x;
                     mainPx[i] = Color.Lerp(HousingColor, lens, cover);
                     aciPx[i] = new Color(0f, 0f, lit ? cover : 0f, 1f);

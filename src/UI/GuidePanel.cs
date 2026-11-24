@@ -60,6 +60,7 @@ namespace GantryTool.UI
         private bool _building;
         private bool _rebuild;
         private float _commitAt = -1f;
+        private string _commitWhat = "sign text";   // what the pending commit is, for Undo
         private UIButton _copyButton, _pasteButton;
         private float _copiedUntil = -1f;
         private GuideHead _shown;
@@ -2136,7 +2137,7 @@ namespace GantryTool.UI
                 x += 23f;
             }
 
-            UITextField hex = UIUtils.CreateTextField(row, 86f, 7);
+            UITextField hex = UIUtils.CreateTextField(row, 80f, 7);
             hex.relativePosition = new Vector3(x + 2f, 3f);
             hex.height = 28f;
             hex.textScale = 0.75f;
@@ -2166,7 +2167,173 @@ namespace GantryTool.UI
                     hex.text = current ?? "";
                 }
             };
-            RowButton(row, x + 92f, 40f, "Auto", "Back to the sign's own colour", () => use(null)).relativePosition = new Vector3(x + 92f, 3f);
+            RowButton(row, x + 86f, 40f, "Auto", "Back to the sign's own colour", () => use(null)).relativePosition = new Vector3(x + 86f, 3f);
+
+            // While the colour wheel is open the sign follows it, saved a moment after it stops moving; the panel itself
+            // isn't rebuilt (that would close the wheel) until the wheel closes.
+            Action<string> preview = v =>
+            {
+                apply(v);
+                _commitWhat = "sign colour";
+                _commitAt = Time.realtimeSinceStartup + ColourPreviewDelay;
+            };
+            AddPicker(row, x + 132f, current != null ? HexColour(current) : new Color32(255, 255, 255, 255), preview, use);
+        }
+
+        private const float ColourPreviewDelay = 0.12f;
+
+        /// <summary>
+        /// The game's own colour picker (the one public transport lines use), as a swatch that opens it: any colour without
+        /// leaving the game to look up a code. The choice is applied when the picker closes, so the panel isn't rebuilt
+        /// under it while it's open. Nothing is added if the game's template can't be found.
+        /// </summary>
+        private static void AddPicker(UIPanel row, float x, Color32 current, Action<string> preview, Action<string> use)
+        {
+            try
+            {
+                UIComponent template = UITemplateManager.Peek("LineTemplate");
+                UIColorField source = template != null ? template.Find<UIColorField>("LineColor") : null;
+                if (source == null)
+                {
+                    return;
+                }
+
+                GameObject copy = UnityEngine.Object.Instantiate(source.gameObject);
+                var field = copy.GetComponent<UIColorField>();
+                row.AttachUIComponent(copy);
+                field.size = new Vector2(26f, 26f);
+                field.relativePosition = new Vector3(x, 4f);
+                field.pickerPosition = UIColorField.ColorPickerPosition.RightBelow;
+                field.selectedColor = current;
+                field.tooltip = "Pick any colour";
+                Color32 start = current;
+                bool open = false;
+                field.eventColorPickerOpen += (UIColorField f, UIColorPicker popup, ref bool overridden) =>
+                {
+                    open = true;
+                    AddPresets(f, popup);
+                };
+                field.eventSelectedColorChanged += (c, colour) =>
+                {
+                    if (open)
+                    {
+                        preview(Hex(colour));
+                    }
+                };
+                field.eventColorPickerClose += (UIColorField f, UIColorPicker popup, ref bool overridden) =>
+                {
+                    open = false;
+                    Color32 chosen = f.selectedColor;
+                    if (chosen.r != start.r || chosen.g != start.g || chosen.b != start.b)
+                    {
+                        use(Hex(chosen));
+                    }
+                };
+            }
+            catch (Exception e)
+            {
+                Log.Error("Adding the colour picker failed", e);
+            }
+        }
+
+        private static string Hex(Color32 c)
+        {
+            return string.Format("#{0:x2}{1:x2}{2:x2}", c.r, c.g, c.b);
+        }
+
+        /// <summary>
+        /// The player's own saved colours, in a strip under the colour wheel: click one to use it, + to save the colour
+        /// being picked, right-click one to forget it. Kept in the mod's settings, so they're there in every city.
+        /// </summary>
+        private static void AddPresets(UIColorField field, UIColorPicker picker)
+        {
+            UIComponent popup = picker.component;
+            const float Strip = 30f, Swatch = 20f, Gap = 4f, Pad = 6f;
+            UIPanel strip = popup.Find<UIPanel>("GantryToolPresets");
+            if (strip == null)
+            {
+                popup.height += Strip;
+                strip = popup.AddUIComponent<UIPanel>();
+                strip.name = "GantryToolPresets";
+            }
+
+            strip.size = new Vector2(popup.width - 2f * Pad, Strip - 4f);
+            strip.relativePosition = new Vector3(Pad, popup.height - Strip);
+            for (int i = strip.components.Count - 1; i >= 0; i--)
+            {
+                UIComponent old = strip.components[i];
+                strip.RemoveUIComponent(old);
+                UnityEngine.Object.Destroy(old.gameObject);
+            }
+
+            List<string> saved = Settings.Current.ColourPresets;
+            float x = 0f;
+            var add = strip.AddUIComponent<UIButton>();
+            add.size = new Vector2(Swatch, Swatch);
+            add.relativePosition = new Vector3(x, 2f);
+            add.text = "+";
+            add.textScale = 0.9f;
+            add.normalBgSprite = "ButtonMenu";
+            add.hoveredBgSprite = "ButtonMenuHovered";
+            add.pressedBgSprite = "ButtonMenuPressed";
+            add.tooltip = "Save this colour";
+            add.eventClick += (c, p) =>
+            {
+                string hex = Hex(field.selectedColor);
+                saved.Remove(hex);
+                saved.Insert(0, hex);
+                while (saved.Count > Settings.MaxColourPresets)
+                {
+                    saved.RemoveAt(saved.Count - 1);
+                }
+
+                Settings.Current.Save();
+                AddPresets(field, picker);
+            };
+            x += Swatch + Gap * 2f;
+
+            foreach (string hex in saved)
+            {
+                if (x + Swatch > strip.width)
+                {
+                    break;
+                }
+
+                string mine = hex;
+                Color32 colour = HexColour(mine);
+                var swatch = strip.AddUIComponent<UIButton>();
+                swatch.size = new Vector2(Swatch, Swatch);
+                swatch.relativePosition = new Vector3(x, 2f);
+                swatch.normalBgSprite = swatch.hoveredBgSprite = swatch.pressedBgSprite = swatch.focusedBgSprite = "EmptySprite";
+                swatch.color = swatch.hoveredColor = swatch.pressedColor = swatch.focusedColor = colour;
+                swatch.tooltip = mine + " (right-click to remove)";
+                swatch.eventClick += (c, p) =>
+                {
+                    picker.color = colour;
+                    field.selectedColor = colour;
+                };
+
+                // Buttons only report left clicks as clicks; a right click shows up as the button being let go.
+                swatch.eventMouseUp += (c, p) =>
+                {
+                    if ((p.buttons & UIMouseButton.Right) != 0)
+                    {
+                        p.Use();
+                        saved.Remove(mine);
+                        Settings.Current.Save();
+                        AddPresets(field, picker);
+                    }
+                };
+                x += Swatch + Gap;
+            }
+
+            if (saved.Count == 0)
+            {
+                UILabel hint = strip.AddUIComponent<UILabel>();
+                hint.text = "Your colours";
+                hint.textScale = 0.7f;
+                hint.relativePosition = new Vector3(x, 6f);
+            }
         }
 
         private static Color32 HexColour(string hex)
@@ -2839,8 +3006,10 @@ namespace GantryTool.UI
             Gantry g = GantryManager.Find(_gantryId);
             if (g != null)
             {
-                Commit(g, "sign text");
+                Commit(g, _commitWhat);
             }
+
+            _commitWhat = "sign text";
         }
 
         private void Commit(Gantry g, string what)

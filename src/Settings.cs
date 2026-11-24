@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Xml.Serialization;
 using ColossalFramework.IO;
@@ -36,6 +37,8 @@ namespace GantryTool
         public int SlowTraffic = 30;           // speed signals start dropping when traffic is this far (%) under the limit
         public bool GuideTipSeen;              // the sign editor's first-use tip has been dismissed
         public string LastSeenNotes = "";      // "what's new" release the player has closed
+        public List<string> ColourPresets = new List<string>();  // the player's saved colours ("#rrggbb"), newest first
+        public const int MaxColourPresets = 12;
 
         public const byte StartAsk = 0;        // bare, with the gantry panel open to choose
         public const byte StartLaneSignals = 1;

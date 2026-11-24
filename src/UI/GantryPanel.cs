@@ -586,6 +586,7 @@ namespace GantryTool.UI
             });
             Checkbox(helper, "Catwalk along the beam", g.Catwalk, on => Change(g, "catwalk", () => g.Catwalk = on));
             Checkbox(helper, "Lamps on guide signs", g.SignLights, on => Change(g, "sign lamps", () => g.SignLights = on));
+            Checkbox(helper, "Flashing lamps on signals", g.Flashers, on => Change(g, "signal flashers", () => g.Flashers = on));
 
             var addRow = _content.AddUIComponent<UIPanel>();
             addRow.size = new Vector2(_content.width, 34f);

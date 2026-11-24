@@ -128,6 +128,12 @@ namespace GantryTool.Render
                         DrawSignals(g.BlinkMesh, g.Origin, style);
                     }
 
+                    // UK-style flashers: top and bottom pairs take turns.
+                    if (g.FlashMesh != null && near)
+                    {
+                        DrawSignals(g.FlashMesh, g.Origin, style, blinkOn ? 0 : 1);
+                    }
+
                     // Ramp metering signs: the two beacons take turns while their meter is metering.
                     for (int k = 0; k < g.RampBeacons.Count; k++)
                     {
@@ -210,6 +216,16 @@ namespace GantryTool.Render
             }
 
             return balance < 0 ? (sbyte)-1 : (sbyte)1;
+        }
+
+        private static Mesh DestroyMesh(Mesh mesh)
+        {
+            if (mesh != null)
+            {
+                UnityEngine.Object.Destroy(mesh);
+            }
+
+            return null;
         }
 
         private static Color SteelTint(Gantry g)
@@ -357,7 +373,7 @@ namespace GantryTool.Render
                     g.SignalsDirty = false;
                     GantryManager.RefreshExtraLinks(g);
                     g.SignalMesh = SignalMeshBuilder.Build(g.Start, g.End, g.Origin, g.BeamBottomY, g.BeamDepth,
-                        g.Lanes, g.Overrides, g.ExtraHeads, g.SignalSize, g.SignalMesh, atlas, false, g.LaneHeads, g.BlankBacks, g.Look, LiveSigns.FilterFor(g));
+                        g.Lanes, g.Overrides, g.ExtraHeads, g.SignalSize, g.SignalMesh, atlas, false, g.LaneHeads, g.BlankBacks, g.Look, LiveSigns.FilterFor(g), g.Flashers);
                     GuideMeshBuilder.Build(g);
                     if (g.Mesh != null)
                     {
@@ -380,6 +396,10 @@ namespace GantryTool.Render
                         g.Lanes, g.Overrides, g.ExtraHeads, g.SignalSize, g.BlinkMesh, atlas, true, g.LaneHeads, g.BlankBacks, g.Look, LiveSigns.FilterFor(g));
                     SignalMeshBuilder.BuildRampBeacons(g.Start, g.End, g.Origin, g.BeamBottomY, g.BeamDepth,
                         g.Lanes, g.Overrides, g.ExtraHeads, g.SignalSize, atlas, g.RampBeacons, g.LaneHeads);
+                    g.FlashMesh = g.Flashers
+                        ? SignalMeshBuilder.BuildFlashers(g.Start, g.End, g.Origin, g.BeamBottomY, g.BeamDepth, g.Lanes, g.Overrides, g.ExtraHeads,
+                            g.SignalSize, atlas, g.FlashMesh, g.LaneHeads, g.BlankBacks, g.Look, LiveSigns.FilterFor(g))
+                        : DestroyMesh(g.FlashMesh);
                 }
 
                 if (Settings.Current.DebugLogging)

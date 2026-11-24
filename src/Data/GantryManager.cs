@@ -1035,6 +1035,12 @@ namespace GantryTool.Data
                     gantry.BlinkMesh = null;
                 }
 
+                if (gantry.FlashMesh != null)
+                {
+                    UnityEngine.Object.Destroy(gantry.FlashMesh);
+                    gantry.FlashMesh = null;
+                }
+
                 for (int i = 0; i < gantry.RampBeacons.Count; i++)
                 {
                     UnityEngine.Object.Destroy(gantry.RampBeacons[i].Mesh);

@@ -47,8 +47,8 @@ namespace GantryTool.Render
         public readonly int CustomRevision;
 
         /// <summary>Beacon lens tiles (unlit / lit).</summary>
-        public readonly int LampOffTile;
-        public readonly int LampOnTile;
+        /// <summary>One tile holding the beacon and flasher lenses, a quarter each: unlit, lit amber, lit red.</summary>
+        public readonly int LampTile;
 
         /// <summary>The printed ramp metering sign.</summary>
         public readonly int RampTile;
@@ -107,10 +107,10 @@ namespace GantryTool.Render
             }
 
             // Beacon lenses: every style has the ramp metering sign, which carries two.
-            LampOffTile = Tiles.Count;
-            Tiles.Add(new TileSpec { Kind = TileKind.Lamp, Shown = 0 });
-            LampOnTile = Tiles.Count;
-            Tiles.Add(new TileSpec { Kind = TileKind.Lamp, Shown = 1 });
+            // Beacon and flasher lenses: every style has the ramp metering sign, which carries two. One tile, in quarters,
+            // so a red lens (UK flashers on a red cross) costs no texture space.
+            LampTile = Tiles.Count;
+            Tiles.Add(new TileSpec { Kind = TileKind.Lamp });
 
             // Warnings and restrictions this style has.
             foreach (SignDef def in SignCatalog.All)
@@ -178,6 +178,18 @@ namespace GantryTool.Render
         }
 
         /// <summary>UV rect of a tile (x, y, width, height).</summary>
+        public enum Lens { Off, Amber, Red }
+
+        /// <summary>A lens's quarter of <see cref="LampTile"/>, pulled in a little so neighbouring quarters don't bleed in.</summary>
+        public Rect LensRect(Lens lens)
+        {
+            Rect t = TileRect(LampTile);
+            float w = t.width * 0.5f, h = t.height * 0.5f;
+            int qx = lens == Lens.Amber ? 1 : 0, qy = lens == Lens.Red ? 1 : 0;
+            float ix = w * 0.04f, iy = h * 0.04f;
+            return new Rect(t.x + qx * w + ix, t.y + qy * h + iy, w - 2f * ix, h - 2f * iy);
+        }
+
         public Rect TileRect(int tile)
         {
             float h = (float)Tile / Height;

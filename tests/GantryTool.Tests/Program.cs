@@ -1757,16 +1757,16 @@ namespace GantryTool.Tests
         private static void GantryExtras()
         {
             // Saved, and only when they aren't the defaults.
-            var g = new Gantry { Id = 5, Start = new Vector3(1f, 2f, 3f), End = new Vector3(20f, 2f, 3f), Paint = 3, Catwalk = true, SignLights = true, Look = GantryShape.TriChord, Type = GantryShape.OnBridge };
+            var g = new Gantry { Id = 5, Start = new Vector3(1f, 2f, 3f), End = new Vector3(20f, 2f, 3f), Paint = 3, Catwalk = true, SignLights = true, Flashers = true, Look = GantryShape.TriChord, Type = GantryShape.OnBridge };
             byte[] data = GuideData.Write(new List<Gantry> { g }, new object());
             var back = new Gantry { Id = 5, Start = g.Start, End = g.End };
             string error;
             GuideData.Apply(data, new List<Gantry> { back }, out error);
-            Check(error == null && back.Paint == 3 && back.Catwalk && back.SignLights && back.Look == GantryShape.TriChord && back.Type == GantryShape.OnBridge, "they round-trip: " + error);
+            Check(error == null && back.Paint == 3 && back.Catwalk && back.SignLights && back.Flashers && back.Look == GantryShape.TriChord && back.Type == GantryShape.OnBridge, "they round-trip: " + error);
 
             var plain = new Gantry { Id = 5, Start = g.Start, End = g.End };
             Check(GuideData.Write(new List<Gantry> { plain }, new object()).Length <= 8, "a plain gantry adds nothing");
-            foreach (Action<Gantry> set in new Action<Gantry>[] { x => x.Paint = 1, x => x.Catwalk = true, x => x.SignLights = true })
+            foreach (Action<Gantry> set in new Action<Gantry>[] { x => x.Paint = 1, x => x.Catwalk = true, x => x.SignLights = true, x => x.Flashers = true })
             {
                 var one = new Gantry { Id = 5, Start = g.Start, End = g.End };
                 set(one);

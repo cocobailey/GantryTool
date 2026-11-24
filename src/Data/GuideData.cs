@@ -27,7 +27,7 @@ namespace GantryTool.Data
     /// Testable outside the game.
     ///
     /// Format, key "GantryTool.Guide": int version(=1), int count, then per gantry that isn't at the defaults: int id,
-    /// float startX/Y/Z, float endX/Y/Z (stale-data guard), bool laneHeads, from version 3 bool blankBacks, from version 4 byte type and float postAlong, from version 5 byte look, from version 6 byte paint and byte flags (1 = catwalk, 2 = sign lights), then int count, per sign: byte look, int signCount, then per sign: byte id,
+    /// float startX/Y/Z, float endX/Y/Z (stale-data guard), bool laneHeads, from version 3 bool blankBacks, from version 4 byte type and float postAlong, from version 5 byte look, from version 6 byte paint and byte flags (1 = catwalk, 2 = sign lights, 4 = signal flashers from 2.1), then int count, per sign: byte look, int signCount, then per sign: byte id,
     /// float along, float scale, sbyte side, string design; from version 2 also byte fitFirst, byte fitLast, bool laneArrows.
     /// </summary>
     public static class GuideData
@@ -57,7 +57,7 @@ namespace GantryTool.Data
                 {
                     foreach (Gantry g in gantries)
                     {
-                        if (!g.LaneHeads || g.BlankBacks || g.Type != GantryShape.Span || g.Look != GantryShape.BoxTruss || g.Paint != 0 || g.Catwalk || g.SignLights || g.GuideSigns.Count > 0)
+                        if (!g.LaneHeads || g.BlankBacks || g.Type != GantryShape.Span || g.Look != GantryShape.BoxTruss || g.Paint != 0 || g.Catwalk || g.SignLights || g.Flashers || g.GuideSigns.Count > 0)
                         {
                             keep.Add(g);
                             signs.Add(new List<GuideHead>(g.GuideSigns));
@@ -67,7 +67,7 @@ namespace GantryTool.Data
                             posts.Add(g.PostAlong);
                             looks.Add(g.Look);
                             paints.Add(g.Paint);
-                            flags.Add((byte)((g.Catwalk ? 1 : 0) | (g.SignLights ? 2 : 0)));
+                            flags.Add((byte)((g.Catwalk ? 1 : 0) | (g.SignLights ? 2 : 0) | (g.Flashers ? 4 : 0)));
                         }
                     }
                 }
@@ -165,6 +165,7 @@ namespace GantryTool.Data
                             g.Paint = GantryShape.ValidPaint(paint);
                             g.Catwalk = (flags & 1) != 0;
                             g.SignLights = (flags & 2) != 0;
+                            g.Flashers = (flags & 4) != 0;  // 2.1; 2.0 ignores this bit
                         }
 
                         for (int k = 0; k < n; k++)

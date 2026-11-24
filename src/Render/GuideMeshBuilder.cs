@@ -585,11 +585,12 @@ namespace GantryTool.Render
 
                     float headAlong, size;
                     SignalMeshBuilder.HeadLayout(g.Lanes, g.Overrides, g.ExtraHeads, head, g.SignalSize, g.BeamDepth, g.Span, out headAlong, out size);
+                    float wide = g.Flashers ? size * (1f + 2f * SignalMeshBuilder.FlasherScale) + 0.04f : size;   // flashers stick out to the sides
                     foreach (GuideHead h in g.GuideSigns)
                     {
                         float along, width, height;
                         if (h.Side == side && !GuideFit.IsBanner(h.Design) && Layout(g, h, out along, out width, out height) &&
-                            Mathf.Abs(along - headAlong) < (width + size) * 0.5f + SignalClearance)
+                            Mathf.Abs(along - headAlong) < (width + wide) * 0.5f + SignalClearance)
                         {
                             clash = true;
                             float top = SignalMeshBuilder.HeadCentreY(g.BeamBottomY, g.BeamDepth, size) + size * 0.5f;

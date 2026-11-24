@@ -158,7 +158,8 @@ namespace GantryTool.Render
         /// </summary>
         public static Mesh Build(Vector3 start, Vector3 end, Vector3 origin, float beamBottomY, float beamDepth,
             List<GantryLane> lanes, List<SignalOverride> overrides, List<ExtraHead> extras, float signalSize, Mesh mesh,
-            SignAtlas atlas, bool blinkLayer = false, bool laneHeads = true, bool blankBacks = false, byte look = GantryShape.BoxTruss, Func<int, bool, FaceSign, FaceSign> live = null)
+            SignAtlas atlas, bool blinkLayer = false, bool laneHeads = true, bool blankBacks = false, byte look = GantryShape.BoxTruss, Func<int, bool, FaceSign, FaceSign> live = null,
+            bool flashers = false)
         {
             float headDepth = GantryShape.SignalDepth(look, HeadDepth);
             _boxDepth = headDepth;
@@ -260,6 +261,16 @@ namespace GantryTool.Render
                     AddRampBeacons(c, -side, dir, size, atlas);
                 }
 
+                if (flashers && Flashes(minus.Symbol))
+                {
+                    AddFlashers(c, -side, dir, size, atlas, false, 0);
+                }
+
+                if (flashers && Flashes(plus.Symbol))
+                {
+                    AddFlashers(c, side, dir, size, atlas, false, 0);
+                }
+
                 if (plus.Symbol == SignalSymbol.RampMetered)
                 {
                     AddRampBeacons(c, side, dir, size, atlas);
@@ -283,6 +294,174 @@ namespace GantryTool.Render
             mesh.SetTriangles(Tris, 0);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>
+        /// Faces that get flashing lamps (UK motorway signals): whenever they show a restriction or a warning, not an open
+        /// lane, a blank face or an exit arrow.
+        /// </summary>
+        public static bool Flashes(SignalSymbol s)
+        {
+            switch (s)
+            {
+                case SignalSymbol.Cross:
+                case SignalSymbol.YellowCross:
+                case SignalSymbol.MergeLeft:
+                case SignalSymbol.MergeRight:
+                case SignalSymbol.SpeedLimit:
+                case SignalSymbol.Roadworks:
+                case SignalSymbol.Queue:
+                case SignalSymbol.Accident:
+                case SignalSymbol.Slippery:
+                case SignalSymbol.Fog:
+                case SignalSymbol.Danger:
+                case SignalSymbol.NoOvertaking:
+                case SignalSymbol.NoOvertakingTrucks:
+                case SignalSymbol.Custom:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public const float FlasherScale = 0.17f;   // lamp edge, as a fraction of the signal box
+
+        /// <summary>
+        /// Four lamps at a signal's corners, just outside its box, on the face looking along <paramref name="normal"/>.
+        /// Unlit: housings and dark lenses, all four. Lit: only the lenses of one pair, <paramref name="pair"/> 1 = top,
+        /// -1 = bottom, so the pairs can take turns.
+        /// </summary>
+        private static void AddFlashers(Vector3 headCentre, Vector3 normal, Vector3 dir, float size, SignAtlas atlas, bool lit, int pair,
+            SignAtlas.Lens colour = SignAtlas.Lens.Amber)
+        {
+            float edge = size * FlasherScale;
+            float depth = _boxDepth * 0.5f;
+            Rect housing = Inset(atlas.TileRect(SignAtlas.HousingTile), 0.25f);
+            for (int across = -1; across <= 1; across += 2)
+            {
+                for (int up = -1; up <= 1; up += 2)
+                {
+                    if (lit && up != pair)
+                    {
+                        continue;
+                    }
+
+                    Vector3 c = headCentre + dir * (across * (size * 0.5f + edge * 0.5f + 0.02f)) + Vector3.up * (up * (size * 0.5f - edge * 0.5f))
+                                + normal * (depth * 0.5f);
+                    Vector3 r = dir * (edge * 0.5f), u = Vector3.up * (edge * 0.5f), s = normal * (depth * 0.5f);
+                    if (lit)
+                    {
+                        AddFace(c + s + normal * BlinkLift, normal, r, u, atlas.LensRect(colour));
+                        continue;
+                    }
+
+                    AddFace(c + s, normal, r, u, atlas.LensRect(SignAtlas.Lens.Off));
+                    AddFace(c - s, -normal, r, u, housing);
+                    AddFace(c + u, Vector3.up, r, s, housing);
+                    AddFace(c - u, Vector3.down, r, s, housing);
+                    AddFace(c + r * across, dir * across, s, u, housing);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The lit lenses of every flashing face on a gantry: submesh 0 = the top pairs, 1 = the bottom pairs, so the
+        /// renderer can alternate them. Null when nothing flashes. Main thread only.
+        /// </summary>
+        public static Mesh BuildFlashers(Vector3 start, Vector3 end, Vector3 origin, float beamBottomY, float beamDepth,
+            List<GantryLane> lanes, List<SignalOverride> overrides, List<ExtraHead> extras, float signalSize, SignAtlas atlas,
+            Mesh mesh, bool laneHeads, bool blankBacks, byte look, Func<int, bool, FaceSign, FaceSign> live)
+        {
+            if (mesh != null)
+            {
+                UnityEngine.Object.Destroy(mesh);
+            }
+
+            if (lanes == null)
+            {
+                return null;
+            }
+
+            _boxDepth = GantryShape.SignalDepth(look, HeadDepth);
+            Vector3 flat = end - start;
+            flat.y = 0f;
+            float span = flat.magnitude;
+            Vector3 dir = span > 0.01f ? flat / span : Vector3.right;
+            Vector3 side = new Vector3(-dir.z, 0f, dir.x);
+            var faces = new List<KeyValuePair<Vector3, Vector3>>();   // centre, normal
+            var sizes = new List<float>();
+            var colours = new List<SignAtlas.Lens>();   // red with a red cross, as UK signals do; amber otherwise
+            HeadRef.All(lanes, extras, Heads, laneHeads);
+            foreach (int head in Heads)
+            {
+                FaceSign minus, plus;
+                SignalRules.ResolveHead(lanes, overrides, extras, head, out minus, out plus, atlas.Style);
+                if (blankBacks)
+                {
+                    SignalRules.BlankBack(lanes, extras, head, ref minus, ref plus);
+                }
+
+                if (SignalRules.IsHidden(minus.Symbol, plus.Symbol))
+                {
+                    continue;
+                }
+
+                if (live != null)
+                {
+                    minus = live(head, true, minus);
+                    plus = live(head, false, plus);
+                }
+
+                float along, size;
+                HeadLayout(lanes, overrides, extras, head, signalSize, beamDepth, span, out along, out size);
+                Vector3 c = HeadCentre(start, end, beamBottomY, beamDepth, along, size) - origin;
+                if (Flashes(minus.Symbol))
+                {
+                    faces.Add(new KeyValuePair<Vector3, Vector3>(c, -side));
+                    sizes.Add(size);
+                    colours.Add(minus.Symbol == SignalSymbol.Cross ? SignAtlas.Lens.Red : SignAtlas.Lens.Amber);
+                }
+
+                if (Flashes(plus.Symbol))
+                {
+                    faces.Add(new KeyValuePair<Vector3, Vector3>(c, side));
+                    sizes.Add(size);
+                    colours.Add(plus.Symbol == SignalSymbol.Cross ? SignAtlas.Lens.Red : SignAtlas.Lens.Amber);
+                }
+            }
+
+            if (faces.Count == 0)
+            {
+                return null;
+            }
+
+            Verts.Clear();
+            Normals.Clear();
+            Tangents.Clear();
+            Uvs.Clear();
+            Tris.Clear();
+            for (int i = 0; i < faces.Count; i++)
+            {
+                AddFlashers(faces[i].Key, faces[i].Value, dir, sizes[i], atlas, true, 1, colours[i]);
+            }
+
+            var top = new List<int>(Tris);
+            Tris.Clear();
+            for (int i = 0; i < faces.Count; i++)
+            {
+                AddFlashers(faces[i].Key, faces[i].Value, dir, sizes[i], atlas, true, -1, colours[i]);
+            }
+
+            var result = new Mesh { name = "GantryFlashers" };
+            result.SetVertices(Verts);
+            result.SetNormals(Normals);
+            result.SetTangents(Tangents);
+            result.SetUVs(0, Uvs);
+            result.subMeshCount = 2;
+            result.SetTriangles(top, 0);
+            result.SetTriangles(Tris, 1);
+            result.RecalculateBounds();
+            return result;
         }
 
         /// <summary>Speed faces in a style with beacons (Canada) get a beacon box on top.</summary>
@@ -398,12 +577,12 @@ namespace GantryTool.Render
 
             if (lit)
             {
-                AddFace(c + s + normal * BlinkLift, normal, r, u, atlas.TileRect(atlas.LampOnTile));
+                AddFace(c + s + normal * BlinkLift, normal, r, u, atlas.LensRect(SignAtlas.Lens.Amber));
                 return;
             }
 
             Rect housing = Inset(atlas.TileRect(SignAtlas.HousingTile), 0.25f);
-            AddFace(c + s, normal, r, u, atlas.TileRect(atlas.LampOffTile));
+            AddFace(c + s, normal, r, u, atlas.LensRect(SignAtlas.Lens.Off));
             AddFace(c - s, -normal, r, u, housing);
             AddFace(c + u, Vector3.up, r, s, housing);
             AddFace(c + r, dir, s, u, housing);
