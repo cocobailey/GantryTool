@@ -89,6 +89,7 @@ namespace GantryTool.UI
         private string _pictureNote;
         private bool _changingPicture;                       // the next picture replaces the selected part's; otherwise it's added
         private bool _coverMode;                             // the next picture covers the whole sign
+        private bool _onTopMode;                             // the next picture goes over everything (graffiti, wear)
         private string _notice;
 
         private static string MySignsFolder => Path.Combine(Path.Combine(DataLocation.localApplicationData, "GantryTool"), "GuideSigns");
@@ -786,6 +787,66 @@ namespace GantryTool.UI
             });
         }
 
+        /// <summary>Each picture on top of the sign: where it is, how big, how see-through, and a button to take it off.</summary>
+        private void OverlayControls(Gantry g)
+        {
+            List<object> overlays = Json.Arr(_doc, GuidePictures.OverlaysKey);
+            if (overlays == null || overlays.Count == 0)
+            {
+                return;
+            }
+
+            Heading("Pictures on top");
+            float half = (_content.width - 12f) / 2f;
+            for (int i = 0; i < overlays.Count; i++)
+            {
+                var overlay = overlays[i] as Dictionary<string, object>;
+                if (overlay == null)
+                {
+                    continue;
+                }
+
+                int index = i;
+                var row = _content.AddUIComponent<UIPanel>();
+                row.size = new Vector2(_content.width, 2f * RowHeight + 8f);
+                UIUtils.CreateLabel(row, (i + 1).ToString(), 0.9f).relativePosition = new Vector3(0f, 22f);
+                const float Left = 22f;
+                float w = half - Left;
+                MiniSlider(row, Left, 0f, w, "Across (%)", -20f, 120f, 1f, Json.Num(overlay, "x", 0.5f) * 100f, v =>
+                {
+                    overlay["x"] = Math.Round(v / 100.0, 3);
+                    Commit(g, "picture on top");
+                });
+                MiniSlider(row, Left + w + 12f, 0f, w, "Up and down (%)", -20f, 120f, 1f, Json.Num(overlay, "y", 0.5f) * 100f, v =>
+                {
+                    overlay["y"] = Math.Round(v / 100.0, 3);
+                    Commit(g, "picture on top");
+                });
+                MiniSlider(row, Left, RowHeight + 4f, w, "Size (%)", 2f, 300f, 1f, Json.Num(overlay, "w", 0.4f) * 100f, v =>
+                {
+                    overlay["w"] = Math.Round(v / 100.0, 3);
+                    Commit(g, "picture on top");
+                });
+                float sliderW = w - 90f;
+                MiniSlider(row, Left + w + 12f, RowHeight + 4f, sliderW, "Opacity (%)", 5f, 100f, 1f, Json.Num(overlay, "opacity", 1f) * 100f, v =>
+                {
+                    overlay["opacity"] = Math.Round(v / 100.0, 3);
+                    Commit(g, "picture on top");
+                });
+                RowButton(row, _content.width - 80f, 80f, "Remove", "Take this picture off the sign", () =>
+                {
+                    overlays.RemoveAt(index);
+                    if (overlays.Count == 0)
+                    {
+                        _doc.Remove(GuidePictures.OverlaysKey);
+                    }
+
+                    Commit(g, "picture on top");
+                    _rebuild = true;
+                }).relativePosition = new Vector3(_content.width - 80f, RowHeight + 8f);
+            }
+        }
+
         /// <summary>A variable message sign's messages: which one you're editing, and how the sign changes between them.</summary>
         private void MessageControls(Gantry g)
         {
@@ -938,6 +999,7 @@ namespace GantryTool.UI
             }
 
             MessageControls(g);
+            OverlayControls(g);
             if (Json.Has(_doc, GuideAutoFill.RoadKey))
             {
                 var fill = _content.AddUIComponent<UIPanel>();
@@ -1160,12 +1222,12 @@ namespace GantryTool.UI
                 return "HOV and bus lanes";
             }
 
-            if (any(new[] { "exit", "gore", "ausfahrt", "afrit", "advance-guide", "junction-plate" }))
+            if (any(new[] { "exit", "gore", "ausfahrt", "afrit", "salida", "advance-guide", "junction-plate" }))
             {
                 return "Exits";
             }
 
-            if (any(new[] { "message", "services", "tourist", "attraction", "lane-closed", "lane-ending", "blank", "diversion", "umleitung", "smart-motorway", "toll" }))
+            if (any(new[] { "message", "services", "tourist", "attraction", "lane-closed", "lane-ending", "blank", "diversion", "umleitung", "desvio", "turistico", "smart-motorway", "toll" }))
             {
                 return "Other signs";
             }
@@ -1232,20 +1294,27 @@ namespace GantryTool.UI
 
             if (!_changingPicture)
             {
-                float half = (_content.width - 6f) / 2f;
+                float mode = (_content.width - 12f) / 3f;
                 var how = _content.AddUIComponent<UIPanel>();
                 how.size = new Vector2(_content.width, RowHeight);
-                UIButton place = RowButton(how, 0f, half, "Add it to the sign", "The picture goes on the sign, alongside what's already there", () =>
+                UIButton place = RowButton(how, 0f, mode, "Add it to the sign", "The picture goes on the sign, alongside what's already there", () =>
+                {
+                    _coverMode = _onTopMode = false;
+                    _rebuild = true;
+                });
+                UIButton onTop = RowButton(how, mode + 6f, mode, "On top of the sign", "Over everything, like graffiti or wear; transparent PNGs work best", () =>
                 {
                     _coverMode = false;
+                    _onTopMode = true;
                     _rebuild = true;
                 });
-                UIButton cover = RowButton(how, half + 6f, half, "Cover the whole sign", "The picture becomes the whole sign", () =>
+                UIButton cover = RowButton(how, 2f * (mode + 6f), mode, "Cover the whole sign", "The picture becomes the whole sign", () =>
                 {
                     _coverMode = true;
+                    _onTopMode = false;
                     _rebuild = true;
                 });
-                (_coverMode ? cover : place).normalBgSprite = "ButtonMenuPressed";
+                (_coverMode ? cover : _onTopMode ? onTop : place).normalBgSprite = "ButtonMenuPressed";
             }
 
             if (files.Count > 0)
@@ -1391,6 +1460,7 @@ namespace GantryTool.UI
             CommitText();
             _changingPicture = changing;
             _coverMode = false;
+            _onTopMode = false;
             _pictureNote = null;
             _choosingPicture = true;
             _saving = false;
@@ -1428,7 +1498,20 @@ namespace GantryTool.UI
             }
 
             _choosingPicture = false;
-            if (_coverMode)
+            if (_onTopMode)
+            {
+                if (GuidePictures.AddOverlay(_doc, id) == null)
+                {
+                    _notice = "A sign can have " + GuidePictures.MaxOverlays + " pictures on top.";
+                }
+                else
+                {
+                    Commit(g, "sign content");
+                }
+
+                _rebuild = true;
+            }
+            else if (_coverMode)
             {
                 CoverSign(g, id);
             }

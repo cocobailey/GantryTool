@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "turistico",
+  "name": "Tourist",
+  "scheme": "brown",
+  "align": "center",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "text",
+      "text": "Parque Natural"
+    },
+    {
+      "type": "text",
+      "text": "Sierra de Grazalema"
+    },
+    {
+      "type": "row",
+      "align": "right",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 15
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "theme": "ko",
+  "id": "expressway",
+  "name": "Expressway (straight on)",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "here",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "shield",
+      "network": "E",
+      "number": "1",
+      "auto": "shield",
+      "height": 24
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "text",
+          "text": "서울",
+          "height": 14
+        },
+        {
+          "type": "text",
+          "text": "Seoul",
+          "height": 6.5,
+          "auto": "name"
+        }
+      ],
+      "align": "center"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "text",
+          "text": "수원",
+          "height": 14
+        },
+        {
+          "type": "text",
+          "text": "Suwon",
+          "height": 6.5,
+          "auto": "name2"
+        }
+      ],
+      "align": "center"
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        },
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        }
+      ]
+    }
+  ]
+}

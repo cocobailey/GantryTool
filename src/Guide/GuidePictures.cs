@@ -20,6 +20,13 @@ namespace GantryTool.Guide
         public const string Key = "GantryTool.GuidePictures";
         public const string PartKey = "picture";
         public const string AspectKey = "aspect";
+
+        /// <summary>
+        /// On a design: pictures drawn over everything, like graffiti or wear: a list of {picture, aspect, x, y, w, opacity},
+        /// x and y the picture's centre and w its width, as fractions of the sign; opacity 0-1.
+        /// </summary>
+        public const string OverlaysKey = "overlays";
+        public const int MaxOverlays = 4;
         public const int MaxBytes = 128 * 1024;
         public const int MaxPictures = 64;
         public const float MinHeight = 8f, MaxHeight = 400f, NewHeight = 48f;
@@ -221,6 +228,27 @@ namespace GantryTool.Guide
             part[AspectKey] = image != null && image.Height > 0 ? Math.Round((double)image.Width / image.Height, 3) : 1.0;
         }
 
+        /// <summary>Puts a picture over everything on the sign, in the middle; null if it already has as many as it can.</summary>
+        public static Dictionary<string, object> AddOverlay(Dictionary<string, object> doc, string id)
+        {
+            List<object> list = Json.Arr(doc, OverlaysKey);
+            if (list == null)
+            {
+                list = new List<object>();
+                doc[OverlaysKey] = list;
+            }
+
+            if (list.Count >= MaxOverlays)
+            {
+                return null;
+            }
+
+            var overlay = new Dictionary<string, object> { { "x", 0.5 }, { "y", 0.5 }, { "w", 0.4 }, { "opacity", 1.0 } };
+            SetPicture(overlay, id);
+            list.Add(overlay);
+            return overlay;
+        }
+
         /// <summary>Makes a picture cover the whole sign in place of what's on it; a sign's own "picture" key does that.</summary>
         public static void Cover(Dictionary<string, object> doc, string id)
         {
@@ -263,6 +291,15 @@ namespace GantryTool.Guide
             if (items != null)
             {
                 foreach (object o in items)
+                {
+                    IdsIn(o as Dictionary<string, object>, ids);
+                }
+            }
+
+            List<object> overlays = Json.Arr(item, OverlaysKey);
+            if (overlays != null)
+            {
+                foreach (object o in overlays)
                 {
                     IdsIn(o as Dictionary<string, object>, ids);
                 }

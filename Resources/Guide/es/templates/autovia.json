@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "autovia",
+  "name": "Autovía (straight on)",
+  "scheme": "blue",
+  "align": "center",
+  "autoRoad": "here",
+  "minWidth": 220,
+  "items": [
+    {
+      "type": "tab",
+      "align": "center",
+      "items": [
+        {
+          "type": "shield",
+          "network": "E",
+          "number": "5",
+          "height": 11
+        }
+      ]
+    },
+    {
+      "type": "shield",
+      "network": "A",
+      "number": "4",
+      "auto": "shield"
+    },
+    {
+      "type": "text",
+      "text": "Córdoba",
+      "auto": "name"
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        },
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        }
+      ]
+    }
+  ]
+}

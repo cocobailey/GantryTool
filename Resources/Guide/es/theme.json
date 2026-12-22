@@ -1,0 +1,162 @@
+{
+  "formatVersion": 1,
+  "id": "es",
+  "name": "Spain",
+  "description": "Spanish direction signs after Norma 8.1-IC: blue for autopistas and autovías, white for conventional roads (Transport lettering stands in for Carretera Convencional, which was adapted from it)",
+  "arrow": "M36 0 H64 V86 H94 L50 150 L6 86 H36 Z",
+  "units": "in",
+  "defaults": {
+    "font": "TransportMediumEs",
+    "textHeight": 14.0,
+    "shieldHeight": 14.0,
+    "arrowHeight": 19.0,
+    "border": 1.4,
+    "cornerRadius": 4.5,
+    "lineGap": 0.55,
+    "margin": 0.6,
+    "itemGap": 0.45,
+    "scheme": "blue"
+  },
+  "fonts": [
+    {
+      "family": "TransportMediumEs",
+      "file": "tools/guide/es/make_font.py",
+      "label": "Transport Medium with Spanish accents (for Carretera Convencional)",
+      "scale": 1.3403,
+      "offset": 0.0622
+    },
+    {
+      "family": "TransportHeavy",
+      "file": "../uk/fonts/TransportHeavy.ttf",
+      "label": "Transport Heavy (dark on light)",
+      "scale": 1.3403,
+      "offset": 0.1751
+    }
+  ],
+  "schemes": {
+    "blue": {
+      "bg": "#1f4fae",
+      "fg": "#ffffff",
+      "label": "Autopista / autovía"
+    },
+    "white": {
+      "bg": "#ffffff",
+      "fg": "#000000",
+      "label": "Carretera convencional"
+    },
+    "brown": {
+      "bg": "#7a4a24",
+      "fg": "#ffffff",
+      "label": "Turístico"
+    },
+    "yellow": {
+      "bg": "#f4b70d",
+      "fg": "#000000",
+      "label": "Obras / desvío"
+    },
+    "black": {
+      "bg": "#14161a",
+      "fg": "#ffb300",
+      "label": "Variable message sign"
+    }
+  },
+  "shields": {
+    "A": {
+      "label": "Autovía",
+      "shape": "rect",
+      "bg": "#1f4fae",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "prefix": "A-",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "4"
+    },
+    "AP": {
+      "label": "Autopista de peaje",
+      "shape": "rect",
+      "bg": "#1f4fae",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "prefix": "AP-",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "7"
+    },
+    "N": {
+      "label": "Carretera nacional",
+      "shape": "rect",
+      "bg": "#b31d17",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "prefix": "N-",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "122"
+    },
+    "E": {
+      "label": "Ruta europea",
+      "shape": "rect",
+      "bg": "#1b8a66",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "prefix": "E-",
+      "num": 0.62,
+      "radius": 0.25,
+      "default": "5"
+    },
+    "R1": {
+      "label": "Autonómica (1er nivel)",
+      "shape": "rect",
+      "bg": "#e96310",
+      "fg": "#000000",
+      "border": "#ffffff",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "CL-517"
+    },
+    "R2": {
+      "label": "Autonómica (2º nivel)",
+      "shape": "rect",
+      "bg": "#13926c",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "SA-330"
+    },
+    "R3": {
+      "label": "Autonómica (3er nivel)",
+      "shape": "rect",
+      "bg": "#f4b70d",
+      "fg": "#000000",
+      "border": "#ffffff",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "CV-400"
+    },
+    "M": {
+      "label": "Ronda urbana",
+      "shape": "rect",
+      "bg": "#1f4fae",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "prefix": "M-",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "30"
+    }
+  },
+  "laneWidth": 157.48031496062993,
+  "presets": [],
+  "defaultSign": "autovia",
+  "exitOnlyFont": "TransportHeavy",
+  "words": {
+    "exitTab": "Salida 1",
+    "exitOnly": "SALIDA"
+  },
+  "exitTab": {
+    "font": "TransportMediumEs",
+    "height": 10
+  }
+}

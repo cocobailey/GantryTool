@@ -66,6 +66,20 @@ Crown Copyright. These fonts contain public sector information licensed under th
 The Europe (German style) guide signs use "Alte DIN 1451 Mittelschrift" by Peter Wiegel, under the SIL Open Font License 1.1
 (`tools/guide/de/fonts/OFL-AlteDIN1451.txt`). DIN 1451 itself is in the public domain.
 
+## Noto Sans KR
+
+The South Korean guide signs use Noto Sans KR Bold by Google (`tools/guide/ko/fonts/NotoSansKR-Bold.otf`, from
+https://github.com/notofonts/noto-cjk), baked with its Latin letters and the 2,350 common Hangul syllables into
+`Resources/Guide/ko/NotoSansKR.gbf`. SIL Open Font License 1.1, see `tools/guide/ko/fonts/OFL-NotoSansKR.txt`. The Korean
+expressway shield is the OpenStreetMap Americana shield above (CC0), which has the same shape and colours.
+
+## Spanish signs
+
+The Spanish guide signs use the UK's Transport Medium and Transport Heavy (see above); Spain's own lettering was adapted
+from Transport. `Resources/Guide/es/TransportMediumEs.gbf` is Transport Medium with accented letters built from Transport
+Heavy's accents (`tools/guide/es/make_font.py`). Colours, route plates and the exit symbol follow Spain's sign standard,
+Norma 8.1-IC, as drawn on Wikimedia Commons.
+
 ## Everything else
 
 The other shields, symbols and pictures in `tools/guide/` (including the US and Ontario HOV and bus pictures, the B.C.,

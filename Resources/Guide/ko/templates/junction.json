@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "theme": "ko",
+  "id": "junction",
+  "name": "Urban junction",
+  "scheme": "blue",
+  "align": "center",
+  "autoRoad": "here",
+  "minWidth": 240,
+  "items": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "shield",
+          "network": "N",
+          "number": "43"
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "성남",
+              "height": 14
+            },
+            {
+              "type": "text",
+              "text": "Seongnam",
+              "height": 6.5,
+              "auto": "name"
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "align": "center"
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "arrow",
+              "direction": "left",
+              "height": 15
+            },
+            {
+              "type": "row",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "용인",
+                  "height": 14
+                },
+                {
+                  "type": "text",
+                  "text": "Yongin",
+                  "height": 6.5
+                }
+              ],
+              "align": "center"
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "row",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "광주",
+                  "height": 14
+                },
+                {
+                  "type": "text",
+                  "text": "Gwangju",
+                  "height": 6.5
+                }
+              ],
+              "align": "center"
+            },
+            {
+              "type": "arrow",
+              "direction": "right",
+              "height": 15
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "convencional",
+  "name": "Conventional road",
+  "scheme": "white",
+  "align": "center",
+  "font": "TransportHeavy",
+  "autoRoad": "here",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "shield",
+      "network": "N",
+      "number": "432",
+      "auto": "shield"
+    },
+    {
+      "type": "text",
+      "text": "BADAJOZ",
+      "auto": "name"
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        },
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 19
+        }
+      ]
+    }
+  ]
+}

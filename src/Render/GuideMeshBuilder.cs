@@ -210,7 +210,12 @@ namespace GantryTool.Render
             {
                 if (e != null && e.Texture != null)
                 {
-                    bytes += e.Texture.width * e.Texture.height * 5.33f;
+                    float perPixel = e.Texture.format == TextureFormat.DXT1 ? 0.67f : e.Texture.format == TextureFormat.DXT5 ? 1.33f : 5.33f;   // with mipmaps
+                    bytes += e.Texture.width * e.Texture.height * perPixel;
+                    if (e.Glow != null)
+                    {
+                        bytes += e.Glow.width * e.Glow.height * perPixel;
+                    }
                 }
             }
 
@@ -225,8 +230,9 @@ namespace GantryTool.Render
 
         private static GuideCacheEntry Bake(GuideSign sign, Color32[] pixels, Color32[] glow)
         {
-            Texture2D tex = ToTexture(pixels, sign.PixelWidth, sign.PixelHeight);
-            Texture2D lit = glow != null ? ToTexture(glow, sign.PixelWidth, sign.PixelHeight) : null;
+            bool compress = Settings.Current.CompressGuideSigns;
+            Texture2D tex = ToTexture(pixels, sign.PixelWidth, sign.PixelHeight, compress);
+            Texture2D lit = glow != null ? ToTexture(glow, sign.PixelWidth, sign.PixelHeight, compress) : null;
             return new GuideCacheEntry
             {
                 Width = sign.Width,
@@ -315,7 +321,7 @@ namespace GantryTool.Render
 
         private static Texture2D ToTexture(GuideSign sign)
         {
-            return ToTexture(Upright(sign), sign.PixelWidth, sign.PixelHeight);
+            return ToTexture(Upright(sign), sign.PixelWidth, sign.PixelHeight, false);   // picker thumbnails stay sharp
         }
 
         /// <summary>
@@ -427,14 +433,28 @@ namespace GantryTool.Render
             return px;
         }
 
-        private static Texture2D ToTexture(Color32[] px, int w, int h)
+        /// <summary>
+        /// The sign's picture as a texture. Compressed, it's DXT1 like the game's own textures: half a byte a pixel instead
+        /// of four (signs are opaque, so no alpha is needed); text edges get a touch softer.
+        /// </summary>
+        private static Texture2D ToTexture(Color32[] px, int w, int h, bool compress)
         {
-            var tex = new Texture2D(w, h, TextureFormat.ARGB32, true, false) { name = "GantryGuideSign" };
+            var tex = new Texture2D(w, h, compress ? TextureFormat.RGB24 : TextureFormat.ARGB32, true, false) { name = "GantryGuideSign" };
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Trilinear;
             tex.anisoLevel = 4;
             tex.SetPixels32(px);
-            tex.Apply(true, true);
+            if (compress)
+            {
+                tex.Apply(true, false);
+                tex.Compress(true);
+                tex.Apply(false, true);
+            }
+            else
+            {
+                tex.Apply(true, true);
+            }
+
             return tex;
         }
 

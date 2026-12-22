@@ -1,0 +1,66 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "salida-500m",
+  "name": "Exit in 500 m",
+  "scheme": "blue",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "tab",
+      "align": "left",
+      "items": [
+        {
+          "type": "text",
+          "text": "500 m",
+          "height": 10
+        }
+      ]
+    },
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "symbol",
+              "name": "salida",
+              "height": 10
+            },
+            {
+              "type": "text",
+              "text": "201",
+              "height": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "shield",
+      "network": "N",
+      "number": "122",
+      "auto": "shield"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "text",
+          "text": "Valladolid",
+          "auto": "name"
+        },
+        {
+          "type": "arrow",
+          "direction": "down-right",
+          "height": 17
+        }
+      ],
+      "align": "center"
+    }
+  ]
+}

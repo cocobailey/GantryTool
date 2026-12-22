@@ -171,6 +171,8 @@ namespace GantryTool.Guide
             return typeof(GuideAssets).Assembly.GetManifestResourceStream(Prefix + theme + "." + file);
         }
 
+        private static readonly string[] FontLenders = { "uk", "de", "ca", "au", "nl" };
+
         public static GlyphFont Font(string theme, string family)
         {
             lock (Sync)
@@ -179,7 +181,13 @@ namespace GantryTool.Guide
                 GlyphFont f;
                 if (!Fonts.TryGetValue(key, out f))
                 {
+                    // A country can borrow another's lettering (Spain uses the UK's Transport): its own first, then the US
+                    // set everyone shares, then any other country's.
                     Stream s = Open(theme, family + ".gbf") ?? Open(Shared, family + ".gbf");
+                    foreach (string other in FontLenders)
+                    {
+                        s = s ?? Open(other, family + ".gbf");
+                    }
                     f = s != null ? GlyphFont.Read(s) : null;
                     Fonts[key] = f;
                 }

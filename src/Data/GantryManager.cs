@@ -514,8 +514,6 @@ namespace GantryTool.Data
                     }
                 }
 
-                // A gantry's first guide sign: its signals now face only their own traffic (a checkbox in the gantry panel).
-                g.BlankBacks |= g.GuideSigns.Count == 0;
                 g.GuideSigns.Add(new GuideHead { Id = id, Along = Mathf.Clamp(along, 0f, Mathf.Max(0f, g.Span)), Scale = Mathf.Clamp(Settings.Current.NewSignSize, GuideData.MinScale, GuideData.MaxScale), Side = side, Design = design, FitFirst = fitFirst, FitLast = fitLast });
                 g.SignalsDirty = true;
                 head = HeadRef.OfGuide(id);

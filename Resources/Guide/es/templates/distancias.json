@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "distancias",
+  "name": "Distances",
+  "scheme": "blue",
+  "align": "center",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "text",
+          "text": "Madrid"
+        },
+        {
+          "type": "text",
+          "text": "54 km"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "text",
+          "text": "Toledo"
+        },
+        {
+          "type": "text",
+          "text": "72 km"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "justify": "between",
+      "items": [
+        {
+          "type": "text",
+          "text": "Córdoba"
+        },
+        {
+          "type": "text",
+          "text": "339 km"
+        }
+      ]
+    }
+  ]
+}

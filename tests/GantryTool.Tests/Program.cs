@@ -25,6 +25,7 @@ namespace GantryTool.Tests
             Run("the mod DLL: everything it uses is in the Windows and Mac game", DllMatchesBothGames);
             Run("guide signs: dropping a part above a picture", GuideDropAbovePicture);
             Run("guide signs: imported pictures", GuideImportedPictures);
+            Run("guide signs: pictures on top of a sign", GuideOverlays);
             Run("undo and redo", UndoAndRedo);
             Run("undo and redo: changes made together", UndoGroups);
             Run("guide signs: HOV signs for the US and Canada", GuideHov);
@@ -2609,6 +2610,51 @@ namespace GantryTool.Tests
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "2/0", out place2) == null, "not on a band");
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "3/0", out place2) == null, "not in a spread row");
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "9", out place2) == null, "not somewhere that isn't there");
+        }
+
+        private static void GuideOverlays()
+        {
+            // A half-transparent red square stands in for the player's PNG.
+            var px = new Color32[16];
+            for (int i = 0; i < px.Length; i++)
+            {
+                px[i] = new Color32(255, 0, 0, (byte)(i < 8 ? 255 : 0));   // top half solid, bottom half clear
+            }
+
+            GantryTool.Guide.GuidePictures.Decoder = b => new GantryTool.Guide.GuideImage { Width = 4, Height = 4, Pixels = px };
+            GantryTool.Guide.GuidePictures.Clear();
+            string id = GantryTool.Guide.GuidePictures.Add(new byte[] { 9, 8, 7 });
+
+            Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template("us", "pull-through");
+            GantryTool.Guide.GuideSign plain = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Dictionary<string, object> overlay = GantryTool.Guide.GuidePictures.AddOverlay(doc, id);
+            Check(overlay != null, "a picture goes on top");
+            doc = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(GantryTool.Guide.Json.Write(doc));
+            GantryTool.Guide.GuideSign top = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Func<GantryTool.Guide.GuideSign, int> red = sgn => Array.FindAll(sgn.Pixels, p => p.r > 240 && p.g < 30 && p.b < 30).Length;
+            Check(red(plain) == 0 && red(top) > 100, "drawn over the sign (" + red(top) + " red pixels)");
+
+            // Its clear half lets the sign show through: the middle rows stay green, the ones above turn red.
+            int w = top.PixelWidth, h = top.PixelHeight, cx = w / 2;
+            Color32 above = top.Pixels[(int)(h * 0.45f) * w + cx], below = top.Pixels[(int)(h * 0.55f) * w + cx];
+            Check(above.r > 200 && below.g > below.r, "transparent parts of a picture leave the sign showing (" + above + " / " + below + ")");
+
+            ((Dictionary<string, object>)GantryTool.Guide.Json.Arr(doc, GantryTool.Guide.GuidePictures.OverlaysKey)[0])["opacity"] = 0.5;
+            GantryTool.Guide.GuideSign faint = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Color32 half = faint.Pixels[(int)(h * 0.45f) * w + cx];
+            Check(half.r > 60 && half.r < 220 && half.g > 30, "half opacity mixes with the sign (" + half + ")");
+
+            var ids = new HashSet<string>();
+            GantryTool.Guide.GuidePictures.IdsIn(GantryTool.Guide.Json.Write(doc), ids);
+            Check(ids.Contains(id), "the picture is kept with the city");
+            for (int i = 0; i < 3; i++)
+            {
+                GantryTool.Guide.GuidePictures.AddOverlay(doc, id);
+            }
+
+            Check(GantryTool.Guide.GuidePictures.AddOverlay(doc, id) == null, "at most " + GantryTool.Guide.GuidePictures.MaxOverlays);
+            GantryTool.Guide.GuidePictures.Decoder = null;
+            GantryTool.Guide.GuidePictures.Clear();
         }
 
         private static void GuideImportedPictures()

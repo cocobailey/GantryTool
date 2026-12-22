@@ -1592,6 +1592,8 @@ namespace GantryTool.Guide
                 tabShapes.Add(new GuideTab { X = rx, Width = right[k].W, Height = right[k].H });
             }
 
+            DrawOverlays(canvas, doc, width, height, ppu);
+
             return new GuideSign
             {
                 PixelWidth = pw,
@@ -1606,6 +1608,49 @@ namespace GantryTool.Guide
                 Tabs = tabShapes,
                 Parts = CollectParts(doc)
             };
+        }
+
+        /// <summary>Pictures over everything (graffiti, wear), where the player put them; see <see cref="GuidePictures.OverlaysKey"/>.</summary>
+        private static void DrawOverlays(SignCanvas canvas, Dictionary<string, object> doc, float width, float height, float ppu)
+        {
+            List<object> overlays = Json.Arr(doc, GuidePictures.OverlaysKey);
+            if (overlays == null)
+            {
+                return;
+            }
+
+            foreach (object o in overlays)
+            {
+                var overlay = o as Dictionary<string, object>;
+                GuideImage image = overlay != null ? GuidePictures.Image(Json.Str(overlay, GuidePictures.PartKey)) : null;
+                if (image == null || image.Width <= 0 || image.Height <= 0)
+                {
+                    continue;
+                }
+
+                float w = Mathf.Clamp(Json.Num(overlay, "w", 0.4f), 0.02f, 3f) * width;
+                float h = w * image.Height / image.Width;
+                float cx = Json.Num(overlay, "x", 0.5f) * width, cy = Json.Num(overlay, "y", 0.5f) * height;
+                float opacity = Mathf.Clamp01(Json.Num(overlay, "opacity", 1f));
+                if (opacity <= 0f)
+                {
+                    continue;
+                }
+
+                Color32[] px = image.Pixels;
+                if (opacity < 1f)
+                {
+                    px = new Color32[image.Pixels.Length];
+                    for (int i = 0; i < px.Length; i++)
+                    {
+                        Color32 c = image.Pixels[i];
+                        c.a = (byte)(c.a * opacity);
+                        px[i] = c;
+                    }
+                }
+
+                canvas.DrawImageSmooth(px, image.Width, image.Height, (cx - w * 0.5f) * ppu, (cy - h * 0.5f) * ppu, (cx + w * 0.5f) * ppu, (cy + h * 0.5f) * ppu);
+            }
         }
 
         /// <summary>

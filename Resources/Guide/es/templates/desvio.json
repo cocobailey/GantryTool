@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "desvio",
+  "name": "Detour",
+  "scheme": "yellow",
+  "align": "center",
+  "minWidth": 180,
+  "items": [
+    {
+      "type": "text",
+      "text": "DESVÍO",
+      "font": "TransportHeavy"
+    },
+    {
+      "type": "text",
+      "text": "Sevilla"
+    },
+    {
+      "type": "row",
+      "align": "right",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 15
+        }
+      ]
+    }
+  ]
+}

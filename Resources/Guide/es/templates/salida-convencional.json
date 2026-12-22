@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "salida-convencional",
+  "name": "Exit to a local road",
+  "scheme": "white",
+  "align": "center",
+  "font": "TransportHeavy",
+  "autoRoad": "exit",
+  "minWidth": 180,
+  "items": [
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "symbol",
+              "name": "salida-negra",
+              "height": 10
+            },
+            {
+              "type": "text",
+              "text": "368",
+              "height": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "PEDRO ABAD",
+      "auto": "name"
+    },
+    {
+      "type": "text",
+      "text": "ADAMUZ",
+      "auto": "name2"
+    },
+    {
+      "type": "row",
+      "align": "right",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down-right",
+          "height": 15
+        }
+      ]
+    }
+  ]
+}

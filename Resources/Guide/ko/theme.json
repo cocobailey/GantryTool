@@ -1,0 +1,112 @@
+{
+  "formatVersion": 1,
+  "id": "ko",
+  "name": "South Korea",
+  "description": "Korean direction signs: green on expressways, blue in cities, place names in Hangul with English beside them (Noto Sans KR, SIL OFL)",
+  "arrow": "M38 0 H62 V92 H90 L50 150 L10 92 H38 Z",
+  "units": "in",
+  "defaults": {
+    "font": "NotoSansKR",
+    "textHeight": 13.0,
+    "shieldHeight": 15.0,
+    "arrowHeight": 19.0,
+    "border": 1.2,
+    "cornerRadius": 3.0,
+    "lineGap": 0.45,
+    "margin": 0.6,
+    "itemGap": 0.4,
+    "scheme": "green"
+  },
+  "fonts": [
+    {
+      "family": "NotoSansKR",
+      "file": "tools/guide/ko/make_font.py",
+      "label": "Noto Sans KR Bold (Hangul and Latin)",
+      "scale": 1.35,
+      "offset": 0.06
+    }
+  ],
+  "schemes": {
+    "green": {
+      "bg": "#17644f",
+      "fg": "#ffffff",
+      "label": "Expressway / direction"
+    },
+    "blue": {
+      "bg": "#1e3f86",
+      "fg": "#ffffff",
+      "label": "Urban direction"
+    },
+    "brown": {
+      "bg": "#6b3e1e",
+      "fg": "#ffffff",
+      "label": "Tourist"
+    },
+    "white": {
+      "bg": "#ffffff",
+      "fg": "#000000",
+      "label": "Local"
+    },
+    "black": {
+      "bg": "#14161a",
+      "fg": "#ffb300",
+      "label": "Variable message sign"
+    }
+  },
+  "shields": {
+    "E": {
+      "label": "Expressway (고속국도)",
+      "shape": "img",
+      "img": "shields/expressway.svg",
+      "aspect": 1.0,
+      "fg": "#ffffff",
+      "num": 0.4,
+      "top": 0.36,
+      "font": "NotoSansKR",
+      "wide": 1.25,
+      "default": "1"
+    },
+    "N": {
+      "label": "National route (국도)",
+      "shape": "rect",
+      "bg": "#1e4fa3",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "num": 0.62,
+      "radius": 0.5,
+      "default": "13",
+      "padX": 0.35
+    },
+    "L": {
+      "label": "Local route (지방도)",
+      "shape": "rect",
+      "bg": "#f2b316",
+      "fg": "#1a1a1a",
+      "num": 0.62,
+      "radius": 0.08,
+      "default": "96"
+    },
+    "EXIT": {
+      "label": "Exit number",
+      "shape": "rect",
+      "bg": "#000000",
+      "fg": "#ffffff",
+      "border": "#ffffff",
+      "num": 0.62,
+      "radius": 0.12,
+      "default": "20"
+    }
+  },
+  "laneWidth": 157.48031496062993,
+  "presets": [],
+  "defaultSign": "expressway",
+  "exitOnlyFont": "NotoSansKR",
+  "words": {
+    "exitTab": "출구 1",
+    "exitOnly": "출구"
+  },
+  "exitTab": {
+    "font": "NotoSansKR",
+    "height": 9
+  }
+}

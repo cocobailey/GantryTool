@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "theme": "ko",
+  "id": "tourist",
+  "name": "Tourist",
+  "scheme": "brown",
+  "align": "center",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "text",
+          "text": "경복궁",
+          "height": 14
+        },
+        {
+          "type": "text",
+          "text": "Gyeongbokgung",
+          "height": 6.5
+        }
+      ],
+      "align": "center"
+    },
+    {
+      "type": "row",
+      "align": "right",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 15
+        }
+      ]
+    }
+  ]
+}

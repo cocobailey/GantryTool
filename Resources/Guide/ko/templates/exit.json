@@ -1,0 +1,94 @@
+{
+  "formatVersion": 1,
+  "theme": "ko",
+  "id": "exit",
+  "name": "Exit",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 200,
+  "items": [
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "shield",
+              "network": "EXIT",
+              "number": "10",
+              "height": 10
+            },
+            {
+              "type": "text",
+              "text": "내촌",
+              "height": 9
+            },
+            {
+              "type": "symbol",
+              "name": "exit",
+              "height": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "shield",
+          "network": "N",
+          "number": "44"
+        },
+        {
+          "type": "column",
+          "items": [
+            {
+              "type": "row",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "서석",
+                  "height": 14
+                },
+                {
+                  "type": "text",
+                  "text": "Seoseok",
+                  "height": 6.5,
+                  "auto": "name"
+                }
+              ],
+              "align": "center"
+            },
+            {
+              "type": "row",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "내촌",
+                  "height": 14
+                },
+                {
+                  "type": "text",
+                  "text": "Naechon",
+                  "height": 6.5,
+                  "auto": "name2"
+                }
+              ],
+              "align": "center"
+            }
+          ]
+        },
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 17
+        }
+      ],
+      "align": "center"
+    }
+  ]
+}

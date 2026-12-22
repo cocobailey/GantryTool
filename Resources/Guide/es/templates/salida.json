@@ -1,0 +1,59 @@
+{
+  "formatVersion": 1,
+  "theme": "es",
+  "id": "salida",
+  "name": "Exit",
+  "scheme": "blue",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 180,
+  "items": [
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "symbol",
+              "name": "salida",
+              "height": 10
+            },
+            {
+              "type": "text",
+              "text": "201",
+              "height": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "items": [
+            {
+              "type": "text",
+              "text": "Ávila",
+              "auto": "name"
+            },
+            {
+              "type": "text",
+              "text": "Segovia",
+              "auto": "name2"
+            }
+          ]
+        },
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 17
+        }
+      ],
+      "align": "center"
+    }
+  ]
+}
