@@ -34,10 +34,14 @@ namespace GantryTool.Data
         public bool SignLights;                  // lamps on its guide signs, which show up better at night
         public bool Flashers;                    // UK-style lamps at a signal's corners, flashing while it shows a restriction
         public bool LiveSpeed;                   // speed limits on its signals drop in heavy traffic
+        public bool RealLimits;                  // and cars obey them (SpeedZones; needs TM:PE)
+        public float Reach = Detect.SpeedZones.UsualReach; // for how far (m)
         public readonly List<FaceMessages> Messages = new List<FaceMessages>();
         public readonly Dictionary<int, int> LiveSteps = new Dictionary<int, int>(); // not saved: how heavy traffic is, by road and direction (TrafficMeter.Key)
         public readonly int[] LiveSlow = new int[2];  // not saved: how far under the limit (0-100) the slowest traffic facing its -side [0] and +side [1] is going
         public readonly Dictionary<int, float> LiveSlowAvg = new Dictionary<int, float>(); // not saved: smoothed, by road and direction
+        public readonly Dictionary<int, SpeedControl> Controls = new Dictionary<int, SpeedControl>(); // not saved: real limits, by road and direction
+        public readonly Dictionary<int, int> ZoneSteps = new Dictionary<int, int>(); // not saved: what the log last said of them
         public int LiveStamp;                    // not saved: what its live signs last showed
         public float PostAlong = float.NaN;      // a median T's post, from the start; NaN = found from the lanes
         public byte Style;

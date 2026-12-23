@@ -5,7 +5,7 @@
   "name": "Tourist",
   "scheme": "brown",
   "align": "center",
-  "minWidth": 200,
+  "minWidth": 240,
   "items": [
     {
       "type": "row",
@@ -13,12 +13,12 @@
         {
           "type": "text",
           "text": "경복궁",
-          "height": 14
+          "height": 19.5
         },
         {
           "type": "text",
           "text": "Gyeongbokgung",
-          "height": 6.5
+          "height": 12.0
         }
       ],
       "align": "center"
@@ -30,7 +30,7 @@
         {
           "type": "arrow",
           "direction": "up-right",
-          "height": 15
+          "height": 21.0
         }
       ]
     }

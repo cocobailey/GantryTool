@@ -101,7 +101,7 @@ namespace GantryTool.Detect
                 List<RoadFacts> roads;
                 if (!found.TryGetValue(which, out roads))
                 {
-                    roads = Find(g, sign, which);
+                    roads = Find(g, sign, which, true);
                     found[which] = roads;
                 }
 
@@ -199,7 +199,7 @@ namespace GantryTool.Detect
             return result;
         }
 
-        private static List<RoadFacts> Find(Gantry g, GuideHead sign, string which)
+        private static List<RoadFacts> Find(Gantry g, GuideHead sign, string which, bool quiet = false)
         {
             if (which == null)
             {
@@ -235,7 +235,7 @@ namespace GantryTool.Detect
                 found = new List<RoadFacts> { new RoadFacts { Name = net.Name(lane.Segment), Heading = heading } };
             }
 
-            Log.Debug("Road for a guide sign (" + which + "): " + (found.Count > 0 ? found[0].Name : "none found") + (found.Count > 1 ? ", " + found[1].Name : ""));
+            if (!quiet) Log.Debug("Road for a guide sign (" + which + "): " + (found.Count > 0 ? found[0].Name : "none found") + (found.Count > 1 ? ", " + found[1].Name : ""));
             return found;
         }
 

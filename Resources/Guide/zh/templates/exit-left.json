@@ -1,0 +1,120 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "exit-left",
+  "name": "Exit on the left",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 180,
+  "items": [
+    {
+      "type": "tab",
+      "align": "left",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "column",
+              "align": "center",
+              "items": [
+                {
+                  "type": "text",
+                  "text": "左",
+                  "height": 7.5
+                },
+                {
+                  "type": "text",
+                  "text": "出口",
+                  "height": 7.5
+                }
+              ]
+            },
+            {
+              "type": "shield",
+              "network": "EXIT",
+              "number": "50",
+              "height": 18.0
+            }
+          ],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "type": "shield",
+      "network": "NR",
+      "number": "320",
+      "height": 24.0
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "南昌",
+              "height": 19.5,
+              "auto": "native"
+            },
+            {
+              "type": "text",
+              "text": "Nanchang",
+              "height": 12.0,
+              "auto": "name"
+            }
+          ]
+        },
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "昆明",
+              "height": 19.5,
+              "auto": "native2"
+            },
+            {
+              "type": "text",
+              "text": "Kunming",
+              "height": 12.0,
+              "auto": "name2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-left",
+          "height": 26.5
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "2",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "justify": "between"
+    }
+  ]
+}

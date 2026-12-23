@@ -1,0 +1,82 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "junction",
+  "name": "Junction (blue)",
+  "scheme": "blue",
+  "align": "center",
+  "minWidth": 240,
+  "items": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "二龙路",
+              "height": 19.5
+            },
+            {
+              "type": "text",
+              "text": "Erlong Rd",
+              "height": 12.0
+            }
+          ]
+        },
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "黄河路",
+              "height": 19.5
+            },
+            {
+              "type": "text",
+              "text": "Huanghe Rd",
+              "height": 12.0
+            }
+          ]
+        }
+      ],
+      "justify": "between"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-left",
+          "height": 28.0
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "500",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "m",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        },
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 28.0
+        }
+      ],
+      "justify": "between",
+      "align": "center"
+    }
+  ]
+}

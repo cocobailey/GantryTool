@@ -30,6 +30,7 @@ namespace GantryTool.UI
             tf.textColor = new Color32(255, 255, 255, 255);
             tf.cursorBlinkTime = 0.45f;
             tf.cursorWidth = 1;
+            TextKeys.Attach(tf);
             return tf;
         }
 

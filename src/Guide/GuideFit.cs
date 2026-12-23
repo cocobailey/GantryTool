@@ -434,6 +434,79 @@ namespace GantryTool.Guide
             return null;
         }
 
+        /// <summary>The tab a part is on, or the part itself if it's a tab; null if it isn't on one.</summary>
+        public static Dictionary<string, object> TabOf(Dictionary<string, object> doc, string path)
+        {
+            int i;
+            List<object> items = Json.Arr(doc, "items");
+            if (items == null || !int.TryParse((path ?? "").Split('/')[0], out i) || i < 0 || i >= items.Count)
+            {
+                return null;
+            }
+
+            var top = items[i] as Dictionary<string, object>;
+            return Json.Str(top, "type") == "tab" ? top : null;
+        }
+
+        private const string LeftPlateKey = "leftPlate";
+
+        public static bool HasLeftPlate(Dictionary<string, object> tab)
+        {
+            return LeftPlate(tab) >= 0;
+        }
+
+        private static int LeftPlate(Dictionary<string, object> tab)
+        {
+            List<object> items = Json.Arr(tab, "items");
+            return items == null ? -1 : items.FindIndex(o => Json.Has(o as Dictionary<string, object>, LeftPlateKey));
+        }
+
+        /// <summary>
+        /// Adds or removes the yellow LEFT plate US and Canadian signs put before the exit number of an exit on the left.
+        /// Adding it moves the tab to the left, where those signs have it.
+        /// </summary>
+        public static void SetLeftPlate(Dictionary<string, object> tab, bool on)
+        {
+            int at = LeftPlate(tab);
+            List<object> items = Json.Arr(tab, "items");
+            if (items == null || on == at >= 0)
+            {
+                return;
+            }
+
+            if (!on)
+            {
+                items.RemoveAt(at);
+                return;
+            }
+
+            float height = 10f;
+            string font = null;
+            foreach (object o in items)
+            {
+                var item = o as Dictionary<string, object>;
+                if (Json.Str(item, "type") == "text")
+                {
+                    height = Json.Num(item, "height", height);
+                    font = Json.Str(item, "font");
+                    break;
+                }
+            }
+
+            var word = new Dictionary<string, object> { { "type", "text" }, { "text", "LEFT" }, { "height", (double)height } };
+            if (font != null)
+            {
+                word["font"] = font;
+            }
+
+            items.Insert(0, new Dictionary<string, object>
+            {
+                { "type", "chip" }, { LeftPlateKey, true }, { "background", "#ffcc00" }, { "foreground", "#000000" },
+                { "items", new List<object> { word } }
+            });
+            tab["align"] = "left";
+        }
+
         /// <summary>A copy of a part straight after it; returns the copy, or null if there's no such part. It's the player's own, so it no longer follows the road.</summary>
         public static Dictionary<string, object> Duplicate(Dictionary<string, object> doc, string path)
         {

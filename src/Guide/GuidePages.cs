@@ -13,7 +13,7 @@ namespace GantryTool.Guide
     {
         public const int MaxPages = 5;
         public const float MinSeconds = 2f, MaxSeconds = 60f, DefaultSeconds = 8f;
-        public const string PagesKey = "pages", PageKey = "page", SecondsKey = "pageSeconds", WhenKey = "pageWhen", WhenBusy = "busy", BusyAtKey = "pageBusyAt";
+        public const string PagesKey = "pages", PageKey = "page", SecondsKey = "pageSeconds", WhenKey = "pageWhen", WhenBusy = "busy", WhenLowered = "lowered", BusyAtKey = "pageBusyAt";
         public const float DefaultBusyAt = 30f;  // % under the speed limit
 
         /// <summary>True if a design might change by itself; quick, for looking through many.</summary>
@@ -21,6 +21,12 @@ namespace GantryTool.Guide
         {
             return design != null && (design.IndexOf("\"" + PagesKey + "\"", StringComparison.Ordinal) >= 0 ||
                                       design.IndexOf("\"" + WhenKey + "\"", StringComparison.Ordinal) >= 0);
+        }
+
+        /// <summary>True if a design only shows while speed limits are lowered; quick too.</summary>
+        public static bool FollowsLimits(string design)
+        {
+            return design != null && design.IndexOf("\"" + WhenLowered + "\"", StringComparison.Ordinal) >= 0;
         }
 
         public static int Count(Dictionary<string, object> doc)
@@ -193,9 +199,14 @@ namespace GantryTool.Guide
             }
         }
 
-        /// <summary>Which message shows at a time and the traffic slowdown (% under the limit); -1 for none, a sign that only shows in heavy traffic when there isn't any.</summary>
-        public static int PageAt(Dictionary<string, object> doc, float now, int slow)
+        /// <summary>Which message shows at a time and the traffic slowdown (% under the limit); -1 for none, a sign that only shows in heavy traffic when there isn't any, or with lowered speed limits when they aren't.</summary>
+        public static int PageAt(Dictionary<string, object> doc, float now, int slow, bool lowered = false)
         {
+            if (Json.Str(doc, WhenKey) == WhenLowered && !lowered)
+            {
+                return -1;
+            }
+
             if (Json.Str(doc, WhenKey) == WhenBusy && slow < Json.Num(doc, BusyAtKey, DefaultBusyAt))
             {
                 return -1;
@@ -230,7 +241,7 @@ namespace GantryTool.Guide
         }
 
         /// <summary>What a design shows now; the message being edited while it's being edited. Designs that don't change come back as they are.</summary>
-        public static string Shown(string design, float now, int slow, bool editing)
+        public static string Shown(string design, float now, int slow, bool editing, bool lowered = false)
         {
             if (!Changes(design))
             {
@@ -238,7 +249,7 @@ namespace GantryTool.Guide
             }
 
             Dictionary<string, object> doc = Read(design);
-            return doc == null ? design : DesignOf(doc, editing ? Current(doc) : PageAt(doc, now, slow));
+            return doc == null ? design : DesignOf(doc, editing ? Current(doc) : PageAt(doc, now, slow, lowered));
         }
 
         /// <summary>Every way a design can look, so none of them is thrown away and redrawn on each turn.</summary>
@@ -248,7 +259,7 @@ namespace GantryTool.Guide
             Dictionary<string, object> doc = Changes(design) ? Read(design) : null;
             if (doc != null)
             {
-                for (int i = Json.Str(doc, WhenKey) == WhenBusy ? -1 : 0; i < Count(doc); i++)
+                for (int i = Json.Has(doc, WhenKey) ? -1 : 0; i < Count(doc); i++)
                 {
                     all.Add(DesignOf(doc, i));
                 }

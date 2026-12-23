@@ -16,9 +16,14 @@
       "text": "Neuschwanstein"
     },
     {
-      "type": "arrow",
-      "direction": "right",
-      "height": 18
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "right",
+          "height": 18
+        }
+      ]
     }
   ]
 }

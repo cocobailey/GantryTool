@@ -1,0 +1,125 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "distances",
+  "name": "Distances",
+  "scheme": "green",
+  "align": "center",
+  "minWidth": 204,
+  "items": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "start",
+          "items": [
+            {
+              "type": "text",
+              "text": "采育",
+              "height": 19.5
+            },
+            {
+              "type": "text",
+              "text": "Caiyu",
+              "height": 12.0
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "12",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "justify": "between"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "start",
+          "items": [
+            {
+              "type": "text",
+              "text": "廊坊",
+              "height": 19.5
+            },
+            {
+              "type": "text",
+              "text": "Langfang",
+              "height": 12.0
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "24",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "justify": "between"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "start",
+          "items": [
+            {
+              "type": "text",
+              "text": "天津",
+              "height": 19.5
+            },
+            {
+              "type": "text",
+              "text": "Tianjin",
+              "height": 12.0
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "84",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "justify": "between"
+    }
+  ]
+}

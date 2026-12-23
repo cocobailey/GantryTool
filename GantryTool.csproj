@@ -90,6 +90,8 @@
     <EmbeddedResource Include="Resources\Guide\es\templates\*.json" LogicalName="GantryTool.Guide.es.templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Guide\ko\*" LogicalName="GantryTool.Guide.ko.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Guide\ko\templates\*.json" LogicalName="GantryTool.Guide.ko.templates.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Guide\zh\*" LogicalName="GantryTool.Guide.zh.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Guide\zh\templates\*.json" LogicalName="GantryTool.Guide.zh.templates.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Copy the mod DLL + CitiesHarmony.API into the game's local mods folder after every build -->

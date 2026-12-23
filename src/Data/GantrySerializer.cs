@@ -97,6 +97,7 @@ namespace GantryTool.Data
             try
             {
                 serializableDataManager.SaveData(LiveSigns.Key, LiveSigns.Write(gantries, GantryManager.Lock));
+                serializableDataManager.SaveData(GantryTool.Detect.SpeedZones.Key, GantryTool.Detect.SpeedZones.Write(gantries, GantryManager.Lock));
             }
             catch (Exception e)
             {
@@ -113,6 +114,12 @@ namespace GantryTool.Data
                 if (error != null)
                 {
                     Log.Warn("Live signs: " + error);
+                }
+
+                GantryTool.Detect.SpeedZones.Read(serializableDataManager.LoadData(GantryTool.Detect.SpeedZones.Key), loaded, out error);
+                if (error != null)
+                {
+                    Log.Warn("Real speed limits: " + error);
                 }
             }
             catch (Exception e)

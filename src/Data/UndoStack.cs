@@ -28,6 +28,8 @@ namespace GantryTool.Data
         public bool SignLights;
         public bool Flashers;
         public bool LiveSpeed;
+        public bool RealLimits;
+        public float Reach;
         public readonly List<FaceMessages> Messages = new List<FaceMessages>();
         public float PostAlong = float.NaN;
 
@@ -58,6 +60,8 @@ namespace GantryTool.Data
             s.SignLights = g.SignLights;
             s.Flashers = g.Flashers;
             s.LiveSpeed = g.LiveSpeed;
+            s.RealLimits = g.RealLimits;
+            s.Reach = g.Reach;
             foreach (FaceMessages m in g.Messages)
             {
                 s.Messages.Add(m.Copy());
@@ -93,6 +97,8 @@ namespace GantryTool.Data
             g.SignLights = SignLights;
             g.Flashers = Flashers;
             g.LiveSpeed = LiveSpeed;
+            g.RealLimits = RealLimits;
+            g.Reach = Reach;
             g.Messages.Clear();
             foreach (FaceMessages m in Messages)
             {
@@ -109,7 +115,7 @@ namespace GantryTool.Data
                 !SameFloat(g.HeightAboveRoad, HeightAboveRoad) || !SameFloat(g.SignalSizeOverride, SignalSizeOverride) ||
                 g.Style != Style || g.Overrides.Count != Overrides.Count || g.ExtraHeads.Count != ExtraHeads.Count ||
                 g.GuideSigns.Count != GuideSigns.Count || g.LaneHeads != LaneHeads || g.BlankBacks != BlankBacks ||
-                g.Type != Type || g.Look != Look || g.Paint != Paint || g.Catwalk != Catwalk || g.SignLights != SignLights || g.Flashers != Flashers || g.LiveSpeed != LiveSpeed || g.Messages.Count != Messages.Count || !SameFloat(g.PostAlong, PostAlong))
+                g.Type != Type || g.Look != Look || g.Paint != Paint || g.Catwalk != Catwalk || g.SignLights != SignLights || g.Flashers != Flashers || g.LiveSpeed != LiveSpeed || g.RealLimits != RealLimits || g.Reach != Reach || g.Messages.Count != Messages.Count || !SameFloat(g.PostAlong, PostAlong))
             {
                 return false;
             }

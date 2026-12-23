@@ -73,6 +73,13 @@ https://github.com/notofonts/noto-cjk), baked with its Latin letters and the 2,3
 `Resources/Guide/ko/NotoSansKR.gbf`. SIL Open Font License 1.1, see `tools/guide/ko/fonts/OFL-NotoSansKR.txt`. The Korean
 expressway shield is the OpenStreetMap Americana shield above (CC0), which has the same shape and colours.
 
+## Noto Sans SC and Noto Sans JP
+
+The Chinese guide signs, and Chinese and Japanese letters on any sign, use Noto Sans SC Bold and Noto Sans JP Bold by
+Google (`tools/guide/zh/fonts/`, from https://github.com/notofonts/noto-cjk), baked into `Resources/Guide/zh/*.gbf`. SIL
+Open Font License 1.1, see `tools/guide/zh/fonts/OFL-NotoSansCJK.txt`. The Chinese signs' layouts, colours and shields
+were drawn for this mod after China's sign standard, GB 5768.2.
+
 ## Spanish signs
 
 The Spanish guide signs use the UK's Transport Medium and Transport Heavy (see above); Spain's own lettering was adapted

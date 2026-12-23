@@ -6,7 +6,7 @@
   "scheme": "green",
   "align": "center",
   "autoRoad": "exit",
-  "minWidth": 200,
+  "minWidth": 240,
   "items": [
     {
       "type": "tab",
@@ -19,17 +19,17 @@
               "type": "shield",
               "network": "EXIT",
               "number": "10",
-              "height": 10
+              "height": 14.0
             },
             {
               "type": "text",
               "text": "내촌",
-              "height": 9
+              "height": 12.5
             },
             {
               "type": "symbol",
               "name": "exit",
-              "height": 8
+              "height": 11.0
             }
           ]
         }
@@ -41,7 +41,8 @@
         {
           "type": "shield",
           "network": "N",
-          "number": "44"
+          "number": "44",
+          "height": 21.0
         },
         {
           "type": "column",
@@ -52,12 +53,13 @@
                 {
                   "type": "text",
                   "text": "서석",
-                  "height": 14
+                  "height": 19.5,
+                  "auto": "native"
                 },
                 {
                   "type": "text",
                   "text": "Seoseok",
-                  "height": 6.5,
+                  "height": 12.0,
                   "auto": "name"
                 }
               ],
@@ -69,12 +71,13 @@
                 {
                   "type": "text",
                   "text": "내촌",
-                  "height": 14
+                  "height": 19.5,
+                  "auto": "native2"
                 },
                 {
                   "type": "text",
                   "text": "Naechon",
-                  "height": 6.5,
+                  "height": 12.0,
                   "auto": "name2"
                 }
               ],
@@ -85,7 +88,7 @@
         {
           "type": "arrow",
           "direction": "up-right",
-          "height": 17
+          "height": 24.0
         }
       ],
       "align": "center"

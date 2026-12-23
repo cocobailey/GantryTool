@@ -248,7 +248,7 @@ namespace GantryTool.Detect
         }
 
         /// <summary>The lane's speed limit in km/h: TM:PE's effective limit when TM:PE is enabled, else the road's.</summary>
-        private static float LaneSpeedKmh(uint laneId, NetInfo.Lane laneInfo)
+        public static float LaneSpeedKmh(uint laneId, NetInfo.Lane laneInfo)
         {
             float tmpe = Integration.Tmpe.GetSpeedKmh(laneId, laneInfo);
             return float.IsNaN(tmpe) ? laneInfo.m_speedLimit * 50f : tmpe;

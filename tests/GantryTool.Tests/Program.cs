@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using GantryTool.Data;
+using GantryTool.Detect;
 using UnityEngine;
 
 namespace GantryTool.Tests
@@ -26,6 +27,10 @@ namespace GantryTool.Tests
             Run("guide signs: dropping a part above a picture", GuideDropAbovePicture);
             Run("guide signs: imported pictures", GuideImportedPictures);
             Run("guide signs: pictures on top of a sign", GuideOverlays);
+            Run("guide signs: exit tabs on either side, and the LEFT plate", GuideTabSides);
+            Run("guide signs: Korean letters on any country's sign", GuideAsianLetters);
+            Run("guide signs: smart motorway hazards", GuideHazards);
+            Run("opening the tool: shortcuts", Shortcuts);
             Run("undo and redo", UndoAndRedo);
             Run("undo and redo: changes made together", UndoGroups);
             Run("guide signs: HOV signs for the US and Canada", GuideHov);
@@ -42,6 +47,9 @@ namespace GantryTool.Tests
             Run("guide signs: packs of saved signs", GuideSignPacks);
             Run("guide signs: the country follows the signal style", GuideCountryFromStyle);
             Run("live signs: speed in traffic and changing messages", LiveSignsWork);
+            Run("real limits: no feedback loop, and which road they follow", RealLimits);
+            Run("lowered limits: which signs see them, and pasting text", LoweredFacing);
+            Run("traffic: only ahead of the gantry, and not cars pulling away", TrafficAhead);
             Run("gantries: paint, catwalk, lamps, and the new shapes", GantryExtras);
             Run("guide signs: following renamed roads", GuideLiveRoads);
             Run("guide signs: a road name across the signs", GuideBanner);
@@ -56,6 +64,7 @@ namespace GantryTool.Tests
             Run("guide signs: other countries", GuideCountries);
             Run("guide signs: on the truss unless a signal is in the way", GuideClearOfSignals);
             Run("guide signs: filled in from the road", GuideAutoFillParts);
+            Run("guide signs: names over English ones fill in together", GuideNativeNames);
             Run("guide signs: finding the next exit", GuideNextExit);
             Run("guide signs: default size, matching heights and the player's own size", GuideSizes);
             Run("guide signs: can be drawn on several threads at once", GuideThreads);
@@ -1139,6 +1148,26 @@ namespace GantryTool.Tests
             return GantryTool.Guide.Json.Write(doc);
         }
 
+        private static void GuideNativeNames()
+        {
+            foreach (string theme in new[] { "zh", "ko" })
+            {
+                Func<string, string> filled = name =>
+                {
+                    Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template(theme, "expressway");
+                    Check(GantryTool.Guide.GuideAutoFill.Fill(doc, Road(name)), theme + " fills in");
+                    return TemplateText(doc);
+                };
+                string sample = TemplateText(GantryTool.Guide.GuideAssets.Template(theme, "expressway"));
+                string own = theme == "zh" ? "\u6df1\u5733" : "\ubd80\uc0b0";
+                string first = theme == "zh" ? "\u5929\u6d25" : "\uc11c\uc6b8", second = theme == "zh" ? "\u6d4e\u5357" : "\uc218\uc6d0";
+                string one = filled("Meadow Highway");
+                Check(one.Contains("Meadow Highway") && (second == null || (sample.Contains(second) && one.Contains(first) && !one.Contains(second))), theme + ": one road leaves no half of a second: " + one);
+                string native = filled(own);
+                Check(native.Contains(own) && native.IndexOf(own) == native.LastIndexOf(own) && (first == null || !native.Contains(first)), theme + ": a name in its own letters is the big one, once: " + native);
+            }
+        }
+
         private static void GuideAutoFillParts()
         {
             Func<string, Dictionary<string, object>> t = n => GantryTool.Guide.GuideAssets.Template("us", n);
@@ -2065,6 +2094,11 @@ namespace GantryTool.Tests
             Check(Lines(GantryTool.Guide.GuidePages.Shown(busy, 0f, 0, false)).Count == 0, "quiet road: blank");
             Check(Lines(GantryTool.Guide.GuidePages.Shown(busy, 0f, 100, false))[0] == "QUEUE AHEAD", "heavy traffic: the messages");
             Check(GantryTool.Guide.GuidePages.AllShown(busy).Count == 6 && GantryTool.Guide.GuidePages.AllShown(design).Count == 5, "every look is known");
+            doc[GantryTool.Guide.GuidePages.WhenKey] = GantryTool.Guide.GuidePages.WhenLowered;
+            string limits = GantryTool.Guide.Json.Write(doc);
+            Check(Lines(GantryTool.Guide.GuidePages.Shown(limits, 0f, 100, false)).Count == 0, "limits not lowered: blank, however heavy the traffic");
+            Check(Lines(GantryTool.Guide.GuidePages.Shown(limits, 0f, 0, false, true))[0] == "QUEUE AHEAD", "limits lowered: the messages");
+            Check(GantryTool.Guide.GuidePages.AllShown(limits).Count == 6 && GantryTool.Guide.GuidePages.Changes(limits), "every look of that is known too");
             doc.Remove(GantryTool.Guide.GuidePages.WhenKey);
 
             // Every message the same size, however long, and it stays that size on a gantry.
@@ -2246,6 +2280,143 @@ namespace GantryTool.Tests
                 return parts[1].Y - parts[0].Y;
             };
             Check(lineAt(40.0) > lineAt(0.0) + 30f, "a bigger gap moves the line: " + lineAt(0.0) + " and " + lineAt(40.0));
+        }
+
+        private static void LoweredFacing()
+        {
+            var g = new Gantry { Start = Vector3.zero, End = new Vector3(20f, 0f, 0f), LaneHeads = true, LiveSpeed = true };
+            g.Lanes.Add(new GantryLane { LaneId = 1, Segment = 5, Offset = 4f, Width = 4f, TravelSign = 1 });
+            g.Lanes.Add(new GantryLane { LaneId = 2, Segment = 5, Offset = 12f, Width = 4f, TravelSign = -1 });
+            Check(!LiveSigns.HasLimitsFacing(g, -1) && !LiveSigns.HasLimitsFacing(g, 1), "no speed limits on it");
+            g.Overrides.Add(new SignalOverride { Offset = 4f, Sign = 1, Minus = SignalSymbol.SpeedLimit, MinusValue = 100, Plus = SignalSymbol.Cross });
+            Check(LiveSigns.HasLimitsFacing(g, -1) && !LiveSigns.HasLimitsFacing(g, 1), "only the side that reads it");
+            Check(!LiveSigns.LoweredFacing(g, -1), "not lowered yet");
+            g.LiveSteps[TrafficMeter.Key(5, 1)] = 1;
+            Check(LiveSigns.LoweredFacing(g, -1) && !LiveSigns.LoweredFacing(g, 1), "lowered, for the side that reads it");
+            g.LiveSpeed = false;
+            Check(!LiveSigns.HasLimitsFacing(g, -1) && !LiveSigns.LoweredFacing(g, -1), "limits that don't change don't count");
+
+            int after;
+            Check(GantryTool.UI.TextKeys.Put("Hello", 0, 5, 0, "\u6df1\u5733", 60, out after) == "\u6df1\u5733" && after == 2, "pasted over what's selected");
+            Check(GantryTool.UI.TextKeys.Put("ab", 0, 0, 1, "XY", 60, out after) == "aXYb" && after == 3, "pasted at the cursor");
+            Check(GantryTool.UI.TextKeys.Put("abc", 0, 0, 3, "defg", 5, out after) == "abcde" && after == 5, "no longer than fits");
+            Check(GantryTool.UI.TextKeys.Clean("\u6771\u4eac\r\n\t!") == "\u6771\u4eac!", "on one line");
+        }
+
+        private static void TrafficAhead()
+        {
+            var g = new Gantry { Start = new Vector3(0f, 0f, 0f), End = new Vector3(20f, 0f, 0f) };
+            Vector2 way = RoadFinder.Heading(g, -1); // the way traffic with travel sign +1 goes
+            Func<float, Vector3> car = d => new Vector3(10f + way.x * d, 0f, way.y * d);
+            Check(TrafficMeter.Reached(g, 1, car(30f)) && TrafficMeter.Reached(g, 1, car(0f)) && !TrafficMeter.Reached(g, 1, car(-30f)), "cars at or past it count");
+            Check(TrafficMeter.Reached(g, -1, car(-30f)) && !TrafficMeter.Reached(g, -1, car(30f)), "the other way round for the other direction");
+            GantryLane lane = new GantryLane { TravelSign = 1 };
+            Check(Vector2.Dot(way, new Vector2(0f, 1f)) * LaneSide(g) > 0f && lane.TravelSign == 1, "+1 is towards the gantry's +side");
+
+            Check(TrafficMeter.SpeedingUp(8f, 7.8f, 7.6f, 0.2f, 16f), "pulling away");
+            Check(!TrafficMeter.SpeedingUp(8f, 8f, 8f, 0.2f, 16f), "keeping its speed isn't");
+            Check(!TrafficMeter.SpeedingUp(8f, 8.4f, 8.8f, 0.2f, 16f), "nor braking");
+            Check(!TrafficMeter.SpeedingUp(1f, 0.8f, 0.6f, 0.2f, 16f), "nor creeping along in a queue");
+        }
+
+        /// <summary>Which way (+z or -z) the +side of a gantry along x is, by the scanner's own definition.</summary>
+        private static float LaneSide(Gantry g)
+        {
+            Vector2 d = new Vector2(g.End.x - g.Start.x, g.End.z - g.Start.z).normalized;
+            return new Vector2(-d.y, d.x).y;
+        }
+
+        private static void RealLimits()
+        {
+            // Pretend roads. Each gives the cars' speed for a limit and a time; the road's own limit is 100.
+            // Comes back with the steps of the signs and of the real limit, every 5 seconds.
+            Func<double, Func<int, double, float>, List<int>[]> run = (hours, road) =>
+            {
+                var c = new SpeedControl();
+                var both = new[] { new List<int>(), new List<int>() };
+                for (double t = 0; t < hours * 3600; t += 5)
+                {
+                    int limit = LiveSigns.Lowered(100, c.Step);
+                    float speed = Math.Min(limit, road(limit, t));
+                    c.Update(Mathf.RoundToInt(100f * (1f - speed / limit)), 30, t, SpeedZones.StepsFor(100, speed));
+                    both[0].Add(c.Sign);
+                    both[1].Add(c.Step);
+                }
+
+                return both;
+            };
+            Func<List<int>, int, int, float> lowered = (steps, from, to) => steps.GetRange(from, to - from).FindAll(x => x > 0).Count / (float)(to - from);
+
+            List<int>[] cleared = run(0.5, (limit, t) => t >= 60 && t < 120 ? 15f : 200f);
+            Check(cleared[0][5] == 0 && cleared[0].Contains(2) && cleared[1].Contains(2), "a queue lowers the signs and the limit, a clear road doesn't");
+            Check(cleared[0].GetRange(45, cleared[0].Count - 45).TrueForAll(x => x == 0), "back to normal within two minutes of it clearing");
+            for (int i = 1; i < cleared[0].Count; i++)
+            {
+                Check(Math.Abs(cleared[0][i] - cleared[0][i - 1]) <= 1, "signs go one step at a time");
+            }
+
+            // The feedback loop: one short queue, then only the lowered limit keeps it going.
+            List<int>[] loop = run(1, (limit, t) => t < 90 || limit < 100 ? 15f : 200f);
+            Check(loop[0].Contains(1) && loop[0].GetRange(60, loop[0].Count - 60).TrueForAll(x => x == 0), "a queue the limit itself causes ends with it, signs too");
+
+            // Two hours of queue that nothing helps.
+            List<int>[] stuck = run(3, (limit, t) => t < 7200 ? 15f : 200f);
+            Check(stuck[0].GetRange(5, 1435).TrueForAll(x => x == 2), "the signs stay lowered as long as there's a queue");
+            Check(stuck[0].GetRange(1455, 600).TrueForAll(x => x == 0), "and clear when it does");
+            Check(lowered(stuck[1], 0, 720) < 0.45f && lowered(stuck[1], 720, 1440) < 0.15f, "the limit is left alone more and more: " + lowered(stuck[1], 0, 720) + ", then " + lowered(stuck[1], 720, 1440));
+            int longest = 0, length = 0;
+            for (int i = 0; i < stuck[1].Count; i++)
+            {
+                length = stuck[1][i] > 0 ? length + 1 : 0;
+                longest = Math.Max(longest, length);
+                Check(stuck[1][i] == 0 || stuck[1][i] == stuck[0][i], "never a limit that isn't on the signs");
+            }
+
+            Check(longest * 5 <= 125, "never lowered for long: " + longest * 5 + " s");
+
+            var paused = new SpeedControl();
+            for (int i = 0; i < 100; i++)
+            {
+                paused.Update(90, 30, 500);
+            }
+
+            Check(paused.Sign == 1, "nothing builds up while the game is paused");
+
+            Check(SpeedZones.StepsFor(100) == 2 && SpeedZones.StepsFor(50) == 1 && SpeedZones.StepsFor(80) == 1 && SpeedZones.StepsFor(30) == 0, "not far below the road's own");
+            Check(SpeedZones.StepsFor(100, 70f) == 1 && SpeedZones.StepsFor(100, 90f) == 0 && SpeedZones.StepsFor(100, 20f) == 2, "never slower than the cars are going");
+            Check(SpeedZones.LimitFor(100f, 0, 2, false) == 60f && SpeedZones.LimitFor(100f, 0, 0, false) == 100f, "the road's own, lowered");
+            Check(SpeedZones.LimitFor(100f, 80, 1, false) == 60f, "what the signs say");
+            Check(SpeedZones.LimitFor(50f, 100, 1, false) == 50f, "never raised");
+            Check(SpeedZones.LimitFor(1000f, 0, 1, false) == 120f, "no limit counts as 140");
+            float mph = SpeedZones.LimitFor(112.6f, 113, 1, true);
+            Check(Mathf.Abs(mph / SpeedUnits.KmhPerMph - SpeedUnits.Display(93, true)) < 0.5f, "mph signs too: " + mph);
+
+            Check(SpeedZones.Score(0.99f, 3, 3, 3) > SpeedZones.Score(0.95f, 3, 1, 3), "motorway, not the exit");
+            Check(SpeedZones.Score(0.9f, 3, 2, 3) > SpeedZones.Score(0.99f, 3, 1, 3), "even where the exit is straighter");
+            Check(SpeedZones.Score(0f, 2, 2, 4) == 0f, "not a side road");
+            Check(SpeedZones.Score(0.95f, 3, 5, 3) > 0f, "still the same road where it widens");
+            Check(SpeedZones.Score(-0.2f, 2, 4, 2) > 0f, "a bend or a wider road is still the same road");
+            Check(SpeedZones.Score(1f, 2, 0, 2) == 0f, "nothing the wrong way up a one-way road");
+
+            var g = new Gantry { Id = 9, Start = new Vector3(1f, 2f, 3f), End = new Vector3(20f, 2f, 3f), RealLimits = true, Reach = 650f };
+            var same = new Gantry { Id = 9, Start = g.Start, End = g.End };
+            var moved = new Gantry { Id = 9, Start = g.Start, End = new Vector3(99f, 2f, 3f) };
+            byte[] data = SpeedZones.Write(new List<Gantry> { g }, new object());
+            string error;
+            Check(SpeedZones.Read(data, new List<Gantry> { same }, out error) == 1 && error == null && same.RealLimits && same.Reach == 650f, "saved, with its length");
+            byte[] old = new byte[33];
+            Array.Copy(data, old, 33);
+            old[0] = 1;
+            var before = new Gantry { Id = 9, Start = g.Start, End = g.End };
+            Check(SpeedZones.Read(old, new List<Gantry> { before }, out error) == 1 && error == null && before.RealLimits && before.Reach == SpeedZones.UsualReach, "saves from before lengths: " + error);
+            Check(SpeedZones.Read(data, new List<Gantry> { moved }, out error) == 0 && !moved.RealLimits, "not onto a gantry that's moved");
+            Check(SpeedZones.Read(null, new List<Gantry>(), out error) == 0 && error == null, "old saves have none");
+            Check(SpeedZones.Read(new byte[] { 1, 5, 0 }, new List<Gantry>(), out error) == 0 && error != null, "cut short");
+            GantryState state = GantryState.Capture(g);
+            g.RealLimits = false;
+            Check(!state.SameAs(g), "undo sees it");
+            state.ApplyTo(g);
+            Check(g.RealLimits, "and brings it back");
         }
 
         private static void HeavyTrafficSetting()
@@ -2610,6 +2781,72 @@ namespace GantryTool.Tests
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "2/0", out place2) == null, "not on a band");
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "3/0", out place2) == null, "not in a spread row");
             Check(GantryTool.Guide.GuideFit.LineOf(nested, "9", out place2) == null, "not somewhere that isn't there");
+        }
+
+        private static void GuideTabSides()
+        {
+            Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template("us", "guide-exit-tab");
+            Dictionary<string, object> tab = GantryTool.Guide.GuideFit.TabOf(doc, "0/0");
+            Check(tab != null && GantryTool.Guide.GuideFit.TabOf(doc, "1/0") == null, "a part knows if it's on a tab");
+            GantryTool.Guide.GuideSign right = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Check(right.Tabs.Count == 1 && right.Tabs[0].X > 1f && right.SquareRight, "on the right to start with");
+
+            GantryTool.Guide.GuideFit.SetLeftPlate(tab, true);
+            doc = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(GantryTool.Guide.Json.Write(doc));
+            tab = GantryTool.Guide.GuideFit.TabOf(doc, "0");
+            GantryTool.Guide.GuideSign left = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Check(GantryTool.Guide.GuideFit.HasLeftPlate(tab) && left.Tabs[0].X == 0f && left.SquareLeft && !left.SquareRight, "a LEFT plate moves the tab left, and is saved");
+            Check(left.Tabs[0].Width > right.Tabs[0].Width + 10f, "the tab makes room for it");
+            Check(Array.FindAll(left.Pixels, p => p.r == 255 && p.g == 204 && p.b == 0).Length > 100, "and it's yellow");
+
+            GantryTool.Guide.GuideFit.SetLeftPlate(tab, false);
+            Check(!GantryTool.Guide.GuideFit.HasLeftPlate(tab) && GantryTool.Guide.Json.Arr(tab, "items").Count == 1, "taken off again");
+        }
+
+        private static void GuideAsianLetters()
+        {
+            Func<string, string, int> white = (country, words) =>
+            {
+                Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template(country, country == "us" ? "blank-green" : "blank-blue");
+                GantryTool.Guide.Json.Arr(doc, "items").Add(new Dictionary<string, object> { { "type", "text" }, { "text", words }, { "height", 30.0 } });
+                GantryTool.Guide.GuideSign s = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+                return Array.FindAll(s.Pixels, p => p.r > 250 && p.g > 250 && p.b > 250).Length;
+            };
+            foreach (string country in new[] { "us", "uk", "de" })
+            {
+                Check(white(country, "\uc11c\uc6b8") != white(country, "??"), country + " sign draws Hangul instead of question marks");
+            }
+
+            GantryTool.Guide.GlyphFont own = GantryTool.Guide.GuideAssets.Font("us", "RG2014E");
+            Check(GantryTool.Guide.GuideAssets.FontFor('A', own) == own && GantryTool.Guide.GuideAssets.FontFor('\u0142', own) == own, "other letters stay in the sign's own font");
+            Check(GantryTool.Guide.GuideAssets.FontFor('\uc11c', own) != own, "Hangul comes from the Korean one");
+            foreach (char c in "\u5929\u6d25\u5733\u6771\u3068\u30ab\u99c5")
+            {
+                Check(GantryTool.Guide.GuideAssets.FontFor(c, own).Has(c), "Chinese and Japanese letters too: " + c);
+            }
+
+            // The packed fonts come out whole: the last letter in each still has its picture.
+            foreach (string[] f in new[] { new[] { "ko", "NotoSansKR", "\ud799" }, new[] { "zh", "NotoSansSC", "\u9f44" }, new[] { "zh", "NotoSansJP", "\u9d8f" } })
+            {
+                GantryTool.Guide.GlyphFont font = GantryTool.Guide.GuideAssets.Font(f[0], f[1]);
+                Check(font != null && font.Has('A') && Array.Exists(font.Get(f[2][0]).Coverage, b => b > 200), f[1] + " unpacks");
+            }
+        }
+
+        private static void GuideHazards()
+        {
+            foreach (string name in new[] { "warning", "hazard-queue", "hazard-accident", "hazard-roadworks", "hazard-slippery", "hazard-fog" })
+            {
+                Check(GantryTool.Guide.GuideAssets.Image("uk", name) != null, name + " is there");
+            }
+        }
+
+        private static void Shortcuts()
+        {
+            Check(GantryTool.Tool.HotkeyListener.Choices[0] == "Ctrl+Shift+G", "the usual shortcut stays the default");
+            Check(GantryTool.Tool.HotkeyListener.Matches("Ctrl+Shift+G", 'G', true, true, false), "it matches");
+            Check(!GantryTool.Tool.HotkeyListener.Matches("Ctrl+Shift+G", 'G', true, true, true) && !GantryTool.Tool.HotkeyListener.Matches("Ctrl+Shift+G", 'Y', true, true, false), "not with another key held, or another letter");
+            Check(!GantryTool.Tool.HotkeyListener.Matches("None", 'G', false, false, false), "None never matches");
         }
 
         private static void GuideOverlays()

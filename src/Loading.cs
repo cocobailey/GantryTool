@@ -12,7 +12,6 @@ namespace GantryTool
     public sealed class Loading : LoadingExtensionBase
     {
         private GantryPlaceTool _tool;
-        private ToolButton _button;
         private SignalPanel _panel;
         private GantryPanel _gantryPanel;
         private GuidePanel _guidePanel;
@@ -27,7 +26,7 @@ namespace GantryTool
                 int segments = Singleton<NetManager>.instance.m_segmentCount;
                 Log.Info("Level loaded: mode=" + mode + ", LHT=" + lht + ", segments=" + segments);
 
-                if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame)
+                if (mode != LoadMode.NewGame && mode != LoadMode.LoadGame && mode != LoadMode.NewGameFromScenario)
                 {
                     Log.Info("Not a city game mode; tool not installed");
                     return;
@@ -45,6 +44,10 @@ namespace GantryTool
                 _tool = ToolsModifierControl.toolController.gameObject.AddComponent<GantryPlaceTool>();
                 _tool.enabled = false;
 
+                // The ways to open it come first, so nothing that goes wrong below can leave the player without one.
+                _hotkey = HotkeyListener.Create(_tool);
+                ToolButton.Install(_tool, Integration.Uui.TryRegister(_tool));
+
                 _panel = SignalPanel.Create();
                 _tool.Panel = _panel;
 
@@ -55,15 +58,6 @@ namespace GantryTool
                 _guidePanel = GuidePanel.Create();
                 _guidePanel.Tool = _tool;
                 _tool.GuidePanel = _guidePanel;
-
-                _hotkey = HotkeyListener.Create(_tool);
-
-                // Unified UI toolbar if the UUI mod is enabled, otherwise our own floating button.
-                if (!Integration.Uui.TryRegister(_tool))
-                {
-                    _button = ToolButton.Create();
-                    _button.Tool = _tool;
-                }
 
                 Log.Info("Tool installed");
                 UpdateNotesPanel.ShowIfNew();
@@ -81,6 +75,7 @@ namespace GantryTool
                 GantryRenderer.Active = false;
                 GantryUpdater.Enabled = false;
                 GantryUpdater.Reset();
+                Detect.SpeedZones.Reset();
                 Integration.Tmpe.Shutdown();
                 Integration.RampMeters.Shutdown();
 
@@ -114,11 +109,7 @@ namespace GantryTool
                     _guidePanel = null;
                 }
 
-                if (_button != null)
-                {
-                    UnityEngine.Object.Destroy(_button.gameObject);
-                    _button = null;
-                }
+                ToolButton.Uninstall();
 
                 Integration.Uui.Unregister();
 

@@ -45,7 +45,8 @@ namespace GantryTool.Data
     /// <summary>
     /// Signals that follow what's happening: speed limits that drop in heavy traffic, and faces that change between
     /// messages. What the player set stays as it is underneath; this only changes what's shown, so turning it off, or
-    /// opening the city in a version without it, leaves the signal as it was. Traffic itself isn't changed.
+    /// opening the city in a version without it, leaves the signal as it was. Traffic itself isn't changed, unless the
+    /// gantry sets real limits too (<see cref="SpeedZones"/>).
     ///
     /// Format, key "GantryTool.Live": byte version, int count, then per gantry: int id, vectors start and end (stale-data
     /// guard), bool liveSpeed, int messages, per message: int head, bool minus, byte seconds, bool onlyHeavy, byte count, ushort ids.
@@ -61,7 +62,8 @@ namespace GantryTool.Data
         public static readonly byte[] SecondsChoices = { 5, 10, 20, 60 };
 
         private static float _next, _nextTraffic;
-        private static readonly Dictionary<int, int> Measured = new Dictionary<int, int>();
+        private static readonly Dictionary<int, int> Measured = new Dictionary<int, int>(), MeasuredOwn = new Dictionary<int, int>();
+        private static readonly List<int> Gone = new List<int>();
         private static int _editGantry, _editSign;
         private static float _editUntil;
 
@@ -79,6 +81,11 @@ namespace GantryTool.Data
         public static bool IsEditing(int gantry, int sign)
         {
             return gantry == _editGantry && sign == _editSign && Time.realtimeSinceStartup < _editUntil;
+        }
+
+        public static bool WatchesTraffic(Gantry g)
+        {
+            return g.LiveSpeed || g.Messages.Count > 0 || HasChangingSign(g);
         }
 
         private static bool HasChangingSign(Gantry g)
@@ -206,11 +213,19 @@ namespace GantryTool.Data
 
             Gantries.Clear();
             GantryManager.GetAll(Gantries);
+            if (traffic)
+            {
+                lock (GantryManager.Lock)
+                {
+                    SpeedZones.Prepare(Gantries);
+                }
+            }
+
             foreach (Gantry g in Gantries)
             {
                 lock (GantryManager.Lock)
                 {
-                    if (!g.LiveSpeed && g.Messages.Count == 0 && !HasChangingSign(g))
+                    if (!WatchesTraffic(g))
                     {
                         continue;
                     }
@@ -228,6 +243,14 @@ namespace GantryTool.Data
                     }
                 }
             }
+
+            if (traffic)
+            {
+                lock (GantryManager.Lock)
+                {
+                    SpeedZones.Apply(Gantries);
+                }
+            }
         }
 
         /// <summary>How slow (0-100) the traffic that reads a sign facing <paramref name="side"/> is going.</summary>
@@ -236,20 +259,97 @@ namespace GantryTool.Data
             return g.LiveSlow[side < 0 ? 0 : 1];
         }
 
+        /// <summary>True if the gantry has speed limits that change by themselves for the traffic that reads a sign facing <paramref name="side"/>.</summary>
+        public static bool HasLimitsFacing(Gantry g, sbyte side)
+        {
+            return LimitsFacing(g, side, false);
+        }
+
+        /// <summary>True while those limits are showing less than their own.</summary>
+        public static bool LoweredFacing(Gantry g, sbyte side)
+        {
+            return LimitsFacing(g, side, true);
+        }
+
+        private static bool LimitsFacing(Gantry g, sbyte side, bool loweredNow)
+        {
+            if (!g.LiveSpeed)
+            {
+                return false;
+            }
+
+            lock (GantryManager.Lock)
+            {
+                return AnyLimit(g, side, loweredNow);
+            }
+        }
+
+        private static bool AnyLimit(Gantry g, sbyte side, bool loweredNow)
+        {
+            foreach (GantryLane lane in g.Lanes)
+            {
+                // Traffic going towards one side of the gantry reads the signs facing the other.
+                int key = TrafficMeter.Key(lane.Segment, lane.TravelSign), travel = TrafficMeter.TravelSign(key), step = 0;
+                if ((side < 0 ? travel < 0 : travel > 0) || (loweredNow && (!g.LiveSteps.TryGetValue(key, out step) || step == 0)))
+                {
+                    continue;
+                }
+
+                int kmh = SpeedZones.Signed(g, key);
+                if (kmh > 0 && (!loweredNow || Lowered(kmh, step) < kmh))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void ReadTraffic(Gantry g)
         {
             g.LiveSteps.Clear();
             g.LiveSlow[0] = g.LiveSlow[1] = 0;
             int heavy = Mathf.Clamp(Settings.Current.SlowTraffic, 5, 95);
-            TrafficMeter.Measure(g.Lanes, Measured);
-            foreach (KeyValuePair<int, int> kv in Measured)
+            bool real = SpeedZones.On(g);
+            TrafficMeter.Measure(g, Measured, MeasuredOwn);
+            Gone.Clear();
+            foreach (int key in g.Controls.Keys)
+            {
+                if (!real || !Measured.ContainsKey(key))
+                {
+                    Gone.Add(key);
+                }
+            }
+
+            foreach (int key in Gone)
+            {
+                g.Controls.Remove(key);
+                g.ZoneSteps.Remove(key);
+            }
+
+            double gameTime = ColossalFramework.Singleton<SimulationManager>.instance.m_currentFrameIndex / 60.0;
+            foreach (KeyValuePair<int, int> kv in Measured) // under the limit in force: cars obeying a lowered one aren't slow
             {
                 // Smoothed, so a car or two braking doesn't flick the signs: drops come in faster than recoveries, as on real roads.
                 float was;
                 float avg = g.LiveSlowAvg.TryGetValue(kv.Key, out was) ? Mathf.Lerp(was, kv.Value, kv.Value > was ? 0.5f : 0.25f) : kv.Value;
                 g.LiveSlowAvg[kv.Key] = avg;
                 int slow = Mathf.RoundToInt(avg);
-                g.LiveSteps[kv.Key] = StepFor(slow, heavy);
+                if (real && TrafficMeter.TravelSign(kv.Key) != 0)
+                {
+                    SpeedControl control;
+                    if (!g.Controls.TryGetValue(kv.Key, out control))
+                    {
+                        g.Controls[kv.Key] = control = new SpeedControl();
+                    }
+
+                    control.Update(kv.Value, heavy, gameTime, SpeedZones.StepsFor(g, kv.Key, MeasuredOwn[kv.Key]));
+                    g.LiveSteps[kv.Key] = control.Sign;
+                }
+                else
+                {
+                    g.LiveSteps[kv.Key] = StepFor(slow, heavy);
+                }
 
                 // Traffic going towards one side of the gantry reads the signs facing the other.
                 int travel = TrafficMeter.TravelSign(kv.Key);
@@ -282,7 +382,7 @@ namespace GantryTool.Data
             {
                 if (GantryTool.Guide.GuidePages.Changes(h.Design))
                 {
-                    stamp = stamp * 31 + GantryTool.Guide.GuidePages.Shown(h.Design, now, SlowFacing(g, h.Side), IsEditing(g.Id, h.Id)).GetHashCode();
+                    stamp = stamp * 31 + GantryTool.Guide.GuidePages.Shown(h.Design, now, SlowFacing(g, h.Side), IsEditing(g.Id, h.Id), GantryTool.Guide.GuidePages.FollowsLimits(h.Design) && LoweredFacing(g, h.Side)).GetHashCode();
                 }
             }
 

@@ -6,7 +6,7 @@
   "scheme": "blue",
   "align": "center",
   "autoRoad": "here",
-  "minWidth": 240,
+  "minWidth": 288,
   "items": [
     {
       "type": "row",
@@ -14,7 +14,8 @@
         {
           "type": "shield",
           "network": "N",
-          "number": "43"
+          "number": "43",
+          "height": 21.0
         },
         {
           "type": "row",
@@ -22,12 +23,13 @@
             {
               "type": "text",
               "text": "성남",
-              "height": 14
+              "height": 19.5,
+              "auto": "native"
             },
             {
               "type": "text",
               "text": "Seongnam",
-              "height": 6.5,
+              "height": 12.0,
               "auto": "name"
             }
           ],
@@ -46,7 +48,7 @@
             {
               "type": "arrow",
               "direction": "left",
-              "height": 15
+              "height": 21.0
             },
             {
               "type": "row",
@@ -54,12 +56,12 @@
                 {
                   "type": "text",
                   "text": "용인",
-                  "height": 14
+                  "height": 19.5
                 },
                 {
                   "type": "text",
                   "text": "Yongin",
-                  "height": 6.5
+                  "height": 12.0
                 }
               ],
               "align": "center"
@@ -75,12 +77,12 @@
                 {
                   "type": "text",
                   "text": "광주",
-                  "height": 14
+                  "height": 19.5
                 },
                 {
                   "type": "text",
                   "text": "Gwangju",
-                  "height": 6.5
+                  "height": 12.0
                 }
               ],
               "align": "center"
@@ -88,7 +90,7 @@
             {
               "type": "arrow",
               "direction": "right",
-              "height": 15
+              "height": 21.0
             }
           ]
         }

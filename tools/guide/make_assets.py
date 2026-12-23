@@ -16,6 +16,7 @@ import glob
 import os
 import re
 import struct
+import zlib
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
@@ -44,6 +45,18 @@ def glyph_runs(mask, w, h):
             out.append((level << 4) | (run - 1))
             x += run
     return bytes(out)
+
+
+def pack_font(path):
+    """Packs a baked font (raw Deflate) for the big East Asian ones; GlyphFont.Read unpacks it."""
+    raw = open(path, "rb").read()
+    if raw[:4] != b"GBF1":
+        return
+    z = zlib.compressobj(9, zlib.DEFLATED, -15)
+    data = z.compress(raw) + z.flush()
+    with open(path, "wb") as f:
+        f.write(b"GBZ1" + struct.pack("<i", len(raw)) + data)
+    print(path, "packed to", os.path.getsize(path), "bytes")
 
 
 def bake_font(path):

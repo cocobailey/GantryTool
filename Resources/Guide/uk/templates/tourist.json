@@ -11,9 +11,14 @@
       "text": "Castle Howard"
     },
     {
-      "type": "arrow",
-      "direction": "right",
-      "height": 16
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "right",
+          "height": 16
+        }
+      ]
     }
   ],
   "ownWidth": true

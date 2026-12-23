@@ -36,6 +36,8 @@ namespace GantryTool
         public string DefaultSignCountry = "";  // for cities that haven't chosen; empty = the country of the default signal style
         public int SlowTraffic = 30;           // speed signals start dropping when traffic is this far (%) under the limit
         public bool GuideTipSeen;              // the sign editor's first-use tip has been dismissed
+        public byte Hotkey;                    // HotkeyListener.Choices: the shortcut that opens the tool
+        public bool AlwaysShowButton;          // our floating button even when Unified UI has one
         public string LastSeenNotes = "";      // "what's new" release the player has closed
         public bool CompressGuideSigns = true;  // guide sign pictures in the game's compressed texture format: an eighth of the memory
         public List<string> ColourPresets = new List<string>();  // the player's saved colours ("#rrggbb"), newest first

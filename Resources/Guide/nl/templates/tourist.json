@@ -12,9 +12,14 @@
       "text": "Keukenhof"
     },
     {
-      "type": "arrow",
-      "direction": "left",
-      "height": 18
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "left",
+          "height": 18
+        }
+      ]
     }
   ]
 }

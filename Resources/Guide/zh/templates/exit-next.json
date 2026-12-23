@@ -1,0 +1,72 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "exit-next",
+  "name": "Next exit",
+  "scheme": "green",
+  "align": "center",
+  "minWidth": 216,
+  "items": [
+    {
+      "type": "column",
+      "align": "center",
+      "items": [
+        {
+          "type": "text",
+          "text": "下一出口",
+          "height": 19.5
+        },
+        {
+          "type": "text",
+          "text": "NEXT EXIT",
+          "height": 12.0
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "shield",
+          "network": "EXIT",
+          "number": "15",
+          "height": 21.0
+        },
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "双营路",
+              "height": 15.5
+            },
+            {
+              "type": "text",
+              "text": "Shuangying Rd",
+              "height": 12.0
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "4",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        }
+      ],
+      "justify": "between",
+      "align": "center"
+    }
+  ]
+}

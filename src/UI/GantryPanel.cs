@@ -26,6 +26,14 @@ namespace GantryTool.UI
         private UIPanel _content;
         private int _gantryId;
         private bool _building;
+        private UILabel _reach;
+        private float _nextReach;
+        private readonly List<uint> _reachLanes = new List<uint>();
+
+        /// <summary>The lanes to highlight: the road the open gantry's real limits cover. Empty when that isn't on show.</summary>
+        public List<uint> ReachLanes => isVisible && _reach != null ? _reachLanes : NoLanes;
+
+        private static readonly List<uint> NoLanes = new List<uint>();
 
         public static GantryPanel Create()
         {
@@ -86,6 +94,17 @@ namespace GantryTool.UI
         private void Tick()
         {
             UIUtils.KeepTooltipHidden(this);
+            if (!isVisible || _reach == null || Time.realtimeSinceStartup < _nextReach)
+            {
+                return;
+            }
+
+            _nextReach = Time.realtimeSinceStartup + 0.3f;
+            Gantry g = GantryManager.Find(_gantryId);
+            if (g != null)
+            {
+                _reach.text = GantryTool.Detect.SpeedZones.Describe(g, _reachLanes);
+            }
         }
 
         public void ShowFor(Gantry g)
@@ -101,6 +120,8 @@ namespace GantryTool.UI
                 UIUtils.ClearTooltips(_content);
                 _building = true;
                 _gantryId = g.Id;
+                _reach = null;
+                _reachLanes.Clear();
                 _title.text = "Gantry #" + g.Id;
                 _info.text = "Span " + g.Span.ToString("F1") + " m, " + g.Lanes.Count + " lanes. Drag the handles to move it.";
 
@@ -121,68 +142,40 @@ namespace GantryTool.UI
                     bare = g.IsBare;
                 }
 
-                TypeButtons(g);
-                LookButtons(g);
-                PaintButtons(g);
-                if (g.Type == GantryShape.MedianT)
-                {
-                    float post = GantryShape.PostPosition(g.PostAlong, g.Lanes, g.Span);
-                    Slider(helper, "Post position", 0f, Mathf.Max(0.5f, g.Span), 0.1f, post, " m", true, v => Change(g, "post position", () => g.PostAlong = v));
-                }
-
                 if (!bare)
                 {
-                    StyleDropdown(helper, g);
+                    TabButtons();
                 }
 
-                string heightLabel = float.IsNaN(g.RoadTopY) ? "Height above ground" : "Height above road";
-                float aboveRoad = float.IsNaN(g.HeightAboveRoad) ? s.HeightAboveRoad : g.HeightAboveRoad;
-                Slider(helper, heightLabel, 2f, 15f, 0.1f, aboveRoad, " m", true, v => Change(g, "height", () => g.HeightAboveRoad = v));
-                Slider(helper, "Truss depth", 1f, 2.5f, 0.1f, g.BeamDepth, " m", true, v => Change(g, "truss depth", () => g.BeamDepth = v));
-
-                if (!bare)
+                if (bare || _tab == StructureTab)
                 {
-                    bool sizeDefault = float.IsNaN(g.SignalSizeOverride);
-                    Slider(helper, "Signal box size", 0.6f, 2f, 0.05f, g.SignalSize, " m", !sizeDefault,
-                        v => Change(g, "signal size", () => g.SignalSizeOverride = v));
-                    Checkbox(helper, "Use default signal box size (" + s.SignalSize.ToString("0.00") + " m)", sizeDefault, on =>
-                    {
-                        Change(g, "signal size", () => g.SignalSizeOverride = on ? float.NaN : s.SignalSize);
-                        Rebuild();
-                    });
+                    StructureControls(helper, g);
                 }
 
                 if (bare)
                 {
                     Chooser(g);
                 }
-                else
+                else if (_tab == SignalsTab)
                 {
-                    ContentControls(helper, g);
+                    SignalControls(helper, g);
+                }
+                else if (_tab == GuideTab)
+                {
+                    GuideControls(helper, g);
                 }
 
-                // One row of equal buttons, like the signal panel.
                 var row = _content.AddUIComponent<UIPanel>();
                 row.size = new Vector2(_content.width, 34f);
-                float third = (_content.width - 12f) / 3f;
-                RowButton(row, 0, third, "Reset to defaults",
-                    "Height above road " + s.HeightAboveRoad.ToString("0.0") + " m and truss depth " + s.BeamDepth.ToString("0.0") + " m", () =>
-                    {
-                        Change(g, "height and depth", () =>
-                        {
-                            g.HeightAboveRoad = s.HeightAboveRoad;
-                            g.BeamDepth = s.BeamDepth;
-                        });
-                        Rebuild();
-                    });
-                RowButton(row, 1, third, "Undo", "Undo (Ctrl+Z)", () =>
+                float half = (_content.width - 6f) / 2f;
+                RowButton(row, 0, half, "Undo", "Undo (Ctrl+Z)", () =>
                 {
                     if (Tool != null)
                     {
                         Tool.UndoLast();
                     }
                 });
-                RowButton(row, 2, third, "Delete gantry", "Delete this gantry", () =>
+                RowButton(row, 1, half, "Delete gantry", "Delete this gantry", () =>
                 {
                     if (Tool != null)
                     {
@@ -547,52 +540,138 @@ namespace GantryTool.UI
             }
         }
 
-        /// <summary>The controls for what's on the gantry.</summary>
-        private void ContentControls(UIHelper helper, Gantry g)
+        private const int StructureTab = 0, SignalsTab = 1, GuideTab = 2;
+        private static readonly string[] TabNames = { "Structure", "Signals", "Guide signs" };
+        private static int _tab; // stays the same from one gantry to the next
+
+        private void TabButtons()
         {
-            // Extra signal heads, placed anywhere on the beam.
+            const float Gap = 4f;
+            var row = _content.AddUIComponent<UIPanel>();
+            row.size = new Vector2(_content.width, 40f);
+            float w = (_content.width - Gap * (TabNames.Length - 1)) / TabNames.Length;
+            for (int i = 0; i < TabNames.Length; i++)
+            {
+                int tab = i;
+                var b = row.AddUIComponent<UIButton>();
+                b.text = TabNames[i];
+                b.textScale = 0.85f;
+                b.size = new Vector2(w, 32f);
+                b.relativePosition = new Vector3(i * (w + Gap), 0f);
+                b.normalBgSprite = _tab == i ? "ButtonMenuPressed" : "ButtonMenu";
+                b.hoveredBgSprite = "ButtonMenuHovered";
+                b.pressedBgSprite = "ButtonMenuPressed";
+                b.eventClick += (c, p) =>
+                {
+                    _tab = tab;
+                    Rebuild();
+                };
+            }
+        }
+
+        private void StructureControls(UIHelper helper, Gantry g)
+        {
+            Settings s = Settings.Current;
+            TypeButtons(g);
+            LookButtons(g);
+            PaintButtons(g);
+            if (g.Type == GantryShape.MedianT)
+            {
+                float post = GantryShape.PostPosition(g.PostAlong, g.Lanes, g.Span);
+                Slider(helper, "Post position", 0f, Mathf.Max(0.5f, g.Span), 0.1f, post, " m", true, v => Change(g, "post position", () => g.PostAlong = v));
+            }
+
+            string heightLabel = float.IsNaN(g.RoadTopY) ? "Height above ground" : "Height above road";
+            float aboveRoad = float.IsNaN(g.HeightAboveRoad) ? s.HeightAboveRoad : g.HeightAboveRoad;
+            Slider(helper, heightLabel, 2f, 15f, 0.1f, aboveRoad, " m", true, v => Change(g, "height", () => g.HeightAboveRoad = v));
+            Slider(helper, "Truss depth", 1f, 2.5f, 0.1f, g.BeamDepth, " m", true, v => Change(g, "truss depth", () => g.BeamDepth = v));
+            Checkbox(helper, "Catwalk along the beam", g.Catwalk, on => Change(g, "catwalk", () => g.Catwalk = on));
+
+            var row = _content.AddUIComponent<UIPanel>();
+            row.size = new Vector2(_content.width, 34f);
+            RowButton(row, 0, _content.width, "Reset height and depth",
+                "Height above road " + s.HeightAboveRoad.ToString("0.0") + " m and truss depth " + s.BeamDepth.ToString("0.0") + " m", () =>
+                {
+                    Change(g, "height and depth", () =>
+                    {
+                        g.HeightAboveRoad = s.HeightAboveRoad;
+                        g.BeamDepth = s.BeamDepth;
+                    });
+                    Rebuild();
+                });
+        }
+
+        /// <summary>The signals. Options that would do nothing now aren't shown.</summary>
+        private void SignalControls(UIHelper helper, Gantry g)
+        {
+            Settings s = Settings.Current;
             int extras;
             lock (GantryManager.Lock)
             {
                 extras = g.ExtraHeads.Count;
             }
 
-            // With no signals at all, there are no backs to blank: added signs count as signals here.
-            UIComponent backs = null;
-            int extraCount = extras;
-            Action<bool> showBacks = signals =>
-            {
-                backs.isEnabled = signals || extraCount > 0;
-                backs.opacity = backs.isEnabled ? 1f : 0.4f;
-            };
-            Checkbox(helper, "Lane signals", g.LaneHeads, on =>
+            Checkbox(helper, "Signals over the lanes", g.LaneHeads, on =>
             {
                 Change(g, "lane signals", () => g.LaneHeads = on);
-                showBacks(on);
                 Rebuild(); // with nothing left on it, the gantry goes back to the chooser
             });
-            backs = (UIComponent)helper.AddCheckbox("No red Xs on the back of signals", g.BlankBacks, on =>
+            if (g.LaneHeads || extras > 0)
             {
-                Change(g, "signal backs", () => g.BlankBacks = on);
-            });
-            showBacks(g.LaneHeads);
-            Checkbox(helper, "Lower speed signals in heavy traffic", g.LiveSpeed, on =>
-            {
-                Change(g, "live speed", () =>
+                Checkbox(helper, "No red Xs on the back", g.BlankBacks, on => Change(g, "signal backs", () => g.BlankBacks = on));
+                Checkbox(helper, "Flashing lamps", g.Flashers, on => Change(g, "signal flashers", () => g.Flashers = on));
+                Checkbox(helper, "Lower speeds in heavy traffic", g.LiveSpeed, on =>
                 {
-                    g.LiveSpeed = on;
-                    g.LiveSteps.Clear();
+                    Change(g, "live speed", () =>
+                    {
+                        g.LiveSpeed = on;
+                        g.LiveSteps.Clear();
+                    });
+                    Rebuild();
                 });
-            });
-            Checkbox(helper, "Catwalk along the beam", g.Catwalk, on => Change(g, "catwalk", () => g.Catwalk = on));
-            Checkbox(helper, "Lamps on guide signs", g.SignLights, on => Change(g, "sign lamps", () => g.SignLights = on));
-            Checkbox(helper, "Flashing lamps on signals", g.Flashers, on => Change(g, "signal flashers", () => g.Flashers = on));
+                if (g.LiveSpeed)
+                {
+                    bool can = GantryTool.Integration.Tmpe.CanLower;
+                    var obey = (UIComponent)helper.AddCheckbox(can ? "Cars obey the lower speeds" : "Cars obey them (needs TM:PE)", g.RealLimits, on =>
+                    {
+                        Change(g, "real limits", () => g.RealLimits = on);
+                        Rebuild();
+                    });
+                    obey.tooltip = "A few minutes at a time, along the highlighted road";
+                    obey.isEnabled = can;
+                    obey.opacity = can ? 1f : 0.4f;
+                    if (can && g.RealLimits)
+                    {
+                        Slider(helper, "Length of road", GantryTool.Detect.SpeedZones.ShortestReach, GantryTool.Detect.SpeedZones.LongestReach, 50f, g.Reach, " m", true, v =>
+                        {
+                            Change(g, "limit length", () => g.Reach = v);
+                            _nextReach = 0f;
+                        });
+                        var box = _content.AddUIComponent<UIPanel>();
+                        string text = GantryTool.Detect.SpeedZones.Describe(g, _reachLanes);
+                        box.size = new Vector2(_content.width, 6f + 14f * text.Split('\n').Length);
+                        _reach = UIUtils.CreateLabel(box, text, 0.7f);
+                        _reach.relativePosition = Vector3.zero;
+                    }
+                }
 
-            var addRow = _content.AddUIComponent<UIPanel>();
-            addRow.size = new Vector2(_content.width, 34f);
+                StyleDropdown(helper, g);
+                bool sizeDefault = float.IsNaN(g.SignalSizeOverride);
+                Checkbox(helper, "Default box size (" + s.SignalSize.ToString("0.00") + " m)", sizeDefault, on =>
+                {
+                    Change(g, "signal size", () => g.SignalSizeOverride = on ? float.NaN : s.SignalSize);
+                    Rebuild();
+                });
+                if (!sizeDefault)
+                {
+                    Slider(helper, "Box size", 0.6f, 2f, 0.05f, g.SignalSize, " m", true, v => Change(g, "signal size", () => g.SignalSizeOverride = v));
+                }
+            }
+
+            var row = _content.AddUIComponent<UIPanel>();
+            row.size = new Vector2(_content.width, 34f);
             bool canAdd = extras < HeadRef.MaxExtraHeads;
-            float halfRow = (_content.width - 6f) / 2f;
-            RowButton(addRow, 0, halfRow, "Add signal (" + extras + " of " + HeadRef.MaxExtraHeads + ")",
+            RowButton(row, 0, _content.width, "Add signal (" + extras + " of " + HeadRef.MaxExtraHeads + ")",
                 canAdd ? "Add a signal; drag it along the beam or link it to a lane"
                        : "This gantry has the most added signals allowed", () =>
                 {
@@ -608,8 +687,11 @@ namespace GantryTool.UI
                         Tool.EditHead(cur, head);
                     }
                 });
-            addRow.components[0].isEnabled = canAdd;
+            row.components[0].isEnabled = canAdd;
+        }
 
+        private void GuideControls(UIHelper helper, Gantry g)
+        {
             int guides;
             lock (GantryManager.Lock)
             {
@@ -617,7 +699,10 @@ namespace GantryTool.UI
             }
 
             bool canGuide = guides < GuideData.MaxSigns;
-            RowButton(addRow, 1, halfRow, "Add guide sign (" + guides + " of " + GuideData.MaxSigns + ")",
+            GuideSignList(g, canGuide);
+            var row = _content.AddUIComponent<UIPanel>();
+            row.size = new Vector2(_content.width, 34f);
+            RowButton(row, 0, _content.width, "Add guide sign (" + guides + " of " + GuideData.MaxSigns + ")",
                 canGuide ? "Add a big printed highway sign to this gantry" : "This gantry has the most guide signs allowed", () =>
                 {
                     Gantry cur = GantryManager.Find(_gantryId);
@@ -626,9 +711,12 @@ namespace GantryTool.UI
                         AddGuideSign(cur);
                     }
                 });
-            addRow.components[1].isEnabled = canGuide;
+            row.components[0].isEnabled = canGuide;
             PasteRow(g, canGuide);
-            GuideSignList(g, canGuide);
+            if (guides > 0)
+            {
+                Checkbox(helper, "Lamps on guide signs", g.SignLights, on => Change(g, "sign lamps", () => g.SignLights = on));
+            }
         }
 
         /// <summary>Re-reads the gantry (after undo or a move). Hides the panel if the gantry is gone.</summary>

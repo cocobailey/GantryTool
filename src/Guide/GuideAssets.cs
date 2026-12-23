@@ -26,7 +26,18 @@ namespace GantryTool.Guide
         {
             using (var r = new BinaryReader(stream))
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "GBF1")
+                string magic = Encoding.ASCII.GetString(r.ReadBytes(4));
+                if (magic == "GBZ1")
+                {
+                    // The big East Asian fonts are packed: the unpacked length, then a whole font file.
+                    int length = r.ReadInt32();
+                    using (var unpacked = new MemoryStream(Inflate.Unpack(r.ReadBytes((int)(stream.Length - 8)), length)))
+                    {
+                        return Read(unpacked);
+                    }
+                }
+
+                if (magic != "GBF1")
                 {
                     throw new InvalidDataException("Not a guide sign font");
                 }
@@ -170,6 +181,36 @@ namespace GantryTool.Guide
         {
             return typeof(GuideAssets).Assembly.GetManifestResourceStream(Prefix + theme + "." + file);
         }
+
+        /// <summary>Where Korean, Chinese and Japanese letters start; no country's own lettering but theirs has any.</summary>
+        private const char FirstAsian = '\u1100';
+
+        /// <summary>
+        /// The font to draw a letter in: the sign's own if it has it, else one with East Asian letters, so any country's
+        /// sign can carry them. Those fonts are big, so they're only read once such a letter turns up.
+        /// </summary>
+        public static GlyphFont FontFor(char c, GlyphFont own)
+        {
+            if (c < FirstAsian || own == null || own.Has(c))
+            {
+                return own;
+            }
+
+            foreach (string[] f in AsianFonts)
+            {
+                GlyphFont font = Font(f[0], f[1]);
+                if (font != null && font.Has(c))
+                {
+                    return font;
+                }
+            }
+
+            return own;
+        }
+
+        /// <summary>Country and font; all are Noto Sans, whose capitals are 1/<see cref="AsianScale"/> of its size.</summary>
+        private static readonly string[][] AsianFonts = { new[] { "ko", "NotoSansKR" }, new[] { "zh", "NotoSansSC" }, new[] { "zh", "NotoSansJP" } };
+        public const float AsianScale = 1.35f;
 
         private static readonly string[] FontLenders = { "uk", "de", "ca", "au", "nl" };
 

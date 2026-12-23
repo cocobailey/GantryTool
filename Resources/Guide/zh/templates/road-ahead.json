@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "road-ahead",
+  "name": "Road ahead (blue)",
+  "scheme": "blue",
+  "align": "center",
+  "autoRoad": "here",
+  "minWidth": 216,
+  "items": [
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "shield",
+          "network": "NR",
+          "number": "105",
+          "height": 24.0
+        }
+      ],
+      "align": "center"
+    },
+    {
+      "type": "column",
+      "align": "center",
+      "items": [
+        {
+          "type": "text",
+          "text": "学府路",
+          "height": 19.5,
+          "auto": "native"
+        },
+        {
+          "type": "text",
+          "text": "Xuefu Rd",
+          "height": 12.0,
+          "auto": "name"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 26.5
+        },
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 26.5
+        }
+      ],
+      "justify": "between"
+    }
+  ]
+}

@@ -209,7 +209,7 @@ namespace GantryTool.Tool
             {
                 _mouseRay = Camera.main.ScreenPointToRay(Input.mousePosition);
                 _mouseRayLength = Camera.main.farClipPlane;
-                _mouseRayValid = !UIView.IsInsideUI() && Cursor.visible;
+                _mouseRayValid = !OverWindow() && Cursor.visible;
             }
             catch (Exception e)
             {
@@ -418,7 +418,7 @@ namespace GantryTool.Tool
                     return;
                 }
 
-                if (e.type == EventType.MouseDown && !UIView.IsInsideUI())
+                if (e.type == EventType.MouseDown && !OverWindow())
                 {
                     if (e.button == 0)
                     {
@@ -437,6 +437,33 @@ namespace GantryTool.Tool
             {
                 Log.Error("OnToolGUI failed", ex);
             }
+        }
+
+        private int _windowFrame = -10;
+
+        /// <summary>
+        /// True if the mouse is over a window. The game's own answer is no for a moment when the part under the mouse has just
+        /// been redrawn or a list has just closed, and on plain text; a click then went through to the road and closed the editor.
+        /// </summary>
+        private bool OverWindow()
+        {
+            if (UIView.IsInsideUI() || MouseOn(Panel) || MouseOn(GantryPanel) || MouseOn(GuidePanel))
+            {
+                _windowFrame = Time.frameCount;
+            }
+
+            return Time.frameCount - _windowFrame <= 2;
+        }
+
+        private static bool MouseOn(UIPanel window)
+        {
+            if (window == null || !window.isVisible)
+            {
+                return false;
+            }
+
+            UIView view = window.GetUIView();
+            return view != null && view.uiCamera != null && window.Raycast(view.uiCamera.ScreenPointToRay(Input.mousePosition));
         }
 
         private void OnLeftClick()
@@ -499,6 +526,7 @@ namespace GantryTool.Tool
             {
                 bool placing = _selectedId == _justPlacedId;
                 _justPlacedId = 0;
+                Log.Debug("Clicked empty ground: gantry deselected");
                 Deselect();
                 if (!placing)
                 {
@@ -615,6 +643,7 @@ namespace GantryTool.Tool
         /// <summary>Esc / right-click: cancel the drag, the first post or the selection, else leave the tool.</summary>
         public void CancelOrExit()
         {
+            Log.Debug("Esc or right-click");
             if (_headDrag != HeadDrag.None)
             {
                 CancelHeadDrag();
@@ -1297,6 +1326,31 @@ namespace GantryTool.Tool
             }
         }
 
+        /// <summary>The road the selected gantry's real speed limits cover, while its panel shows them.</summary>
+        private void DrawReach(RenderManager.CameraInfo cam, RenderManager rm)
+        {
+            if (GantryPanel == null)
+            {
+                return;
+            }
+
+            NetLane[] lanes = Singleton<NetManager>.instance.m_lanes.m_buffer;
+            foreach (uint id in GantryPanel.ReachLanes)
+            {
+                if ((lanes[id].m_flags & (ushort)NetLane.Flags.Created) == 0)
+                {
+                    continue;
+                }
+
+                // Only onto this road, not one above or below it.
+                Bezier3 b = lanes[id].m_bezier;
+                Bounds bounds = b.GetBounds();
+                rm.OverlayEffect.DrawBezier(cam, ReachColor, b, 2.4f, -100000f, -100000f, bounds.min.y - 1.5f, bounds.max.y + 1.5f, false, true);
+            }
+        }
+
+        private static readonly Color ReachColor = new Color(1f, 0.7f, 0.1f, 0.45f);
+
         public override void RenderOverlay(RenderManager.CameraInfo cameraInfo)
         {
             base.RenderOverlay(cameraInfo);
@@ -1309,6 +1363,7 @@ namespace GantryTool.Tool
                 if (selected != null && !_hasStart)
                 {
                     DrawHandles(cameraInfo, rm, selected);
+                    DrawReach(cameraInfo, rm);
                 }
 
                 // Selected signal head: outline plus its resize handle at the top-right corner.

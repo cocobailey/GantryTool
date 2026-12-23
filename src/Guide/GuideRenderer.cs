@@ -254,12 +254,13 @@ namespace GantryTool.Guide
                     return;
                 }
 
-                float s = Em / Font.Em, sx = s * Squeeze;
                 float pen = X;
                 float baseline = Y + H; // capitals fill the box: the baseline is its bottom edge
                 for (int i = 0; i < Text.Length; i++)
                 {
-                    Glyph g = Font.Get(Text[i]);
+                    GlyphFont font = GuideAssets.FontFor(Text[i], Font);
+                    float s = ScaleOf(font, Font, Em, H), sx = s * Squeeze;
+                    Glyph g = font.Get(Text[i]);
                     if (g == null)
                     {
                         continue;
@@ -274,9 +275,30 @@ namespace GantryTool.Guide
                     pen += g.Advance * sx + Tracking;
                     if (i + 1 < Text.Length)
                     {
-                        pen += Font.Kern(Text[i], Text[i + 1]) * sx;
+                        pen += font.Kern(Text[i], Text[i + 1]) * sx;
                     }
                 }
+            }
+
+            /// <summary>Sign units per font pixel; a borrowed font is sized so its capitals match the sign's.</summary>
+            private static float ScaleOf(GlyphFont font, GlyphFont own, float em, float height)
+            {
+                return (font == own ? em : height * GuideAssets.AsianScale) / font.Em;
+            }
+
+            public static float Measure(string text, GlyphFont own, float em, float height)
+            {
+                float w = 0f;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    GlyphFont font = GuideAssets.FontFor(text[i], own);
+                    float s = ScaleOf(font, own, em, height);
+                    Glyph g = font.Get(text[i]);
+                    w += g != null ? g.Advance * s : 0f;
+                    w += i + 1 < text.Length ? font.Kern(text[i], text[i + 1]) * s : 0f;
+                }
+
+                return w;
             }
         }
 
@@ -861,7 +883,7 @@ namespace GantryTool.Guide
             float em = h * t.FontScale(family);
             float track = h * tracking / 100f;
             float narrow = Mathf.Clamp(squeeze, 50f, 100f) / 100f; // letters drawn narrower than the font, never wider
-            float w = font != null ? font.Measure(text) * em / font.Em * narrow : 0f;
+            float w = font != null ? TextNode.Measure(text, font, em, h) * narrow : 0f;
             w += track * Mathf.Max(0, text.Length - 1);
             return new TextNode { Text = text, Font = font, Em = em, Tracking = track, Squeeze = narrow, Colour = colour, W = w, H = h };
         }

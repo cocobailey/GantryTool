@@ -5,8 +5,8 @@ using UnityEngine;
 namespace GantryTool.Tool
 {
     /// <summary>
-    /// Floating toggle button, used when Unified UI isn't enabled. Drag it by its top strip.
-    /// (Ctrl+Shift+G is handled by HotkeyListener.)
+    /// Floating toggle button, used when Unified UI isn't enabled, or as well as it if the player asks for it in the
+    /// options. Drag it by its top strip. (The shortcut is handled by HotkeyListener.)
     /// </summary>
     public sealed class ToolButton : UIButton
     {
@@ -14,9 +14,38 @@ namespace GantryTool.Tool
 
         private UIDragHandle _drag;
 
-        public static ToolButton Create()
+        private static ToolButton _instance;
+        private static GantryPlaceTool _tool;
+        private static bool _inUnifiedUi;
+
+        /// <summary>Called once the tool is there; <paramref name="inUnifiedUi"/> says whether Unified UI has a button for it.</summary>
+        public static void Install(GantryPlaceTool tool, bool inUnifiedUi)
         {
-            return (ToolButton)UIView.GetAView().AddUIComponent(typeof(ToolButton));
+            _tool = tool;
+            _inUnifiedUi = inUnifiedUi;
+            Refresh();
+        }
+
+        public static void Uninstall()
+        {
+            _tool = null;
+            Refresh();
+        }
+
+        /// <summary>Shows or removes the button to match the options. Does nothing outside a city.</summary>
+        public static void Refresh()
+        {
+            bool wanted = _tool != null && (!_inUnifiedUi || Settings.Current.AlwaysShowButton);
+            if (wanted && _instance == null)
+            {
+                _instance = (ToolButton)UIView.GetAView().AddUIComponent(typeof(ToolButton));
+                _instance.Tool = _tool;
+            }
+            else if (!wanted && _instance != null)
+            {
+                UnityEngine.Object.Destroy(_instance.gameObject);
+                _instance = null;
+            }
         }
 
         public override void Awake()
@@ -32,7 +61,7 @@ namespace GantryTool.Tool
             textScale = 1.6f;
             textVerticalAlignment = UIVerticalAlignment.Middle;
             textHorizontalAlignment = UIHorizontalAlignment.Center;
-            tooltip = "Gantry and Signs Tool (Ctrl+Shift+G)";
+            tooltip = "Gantry and Signs Tool (" + HotkeyListener.Current + ")";
 
             _drag = AddUIComponent<UIDragHandle>();
             _drag.width = width;
@@ -46,6 +75,7 @@ namespace GantryTool.Tool
             base.Start();
             // Next to where Reversible Lanes puts its button (260,10) so both stay visible.
             relativePosition = new Vector3(316f, 10f);
+            BringToFront();   // another mod's button may sit in the same place
         }
 
         protected override void OnClick(UIMouseEventParameter p)

@@ -10,7 +10,7 @@ namespace GantryTool
 {
     public sealed class Mod : IUserMod
     {
-        public const string Version = "2.1.0-dev8";
+        public const string Version = "2.1.0-dev18";
 
         public string Name => "Gantry and Signs Tool";
 
@@ -40,6 +40,24 @@ namespace GantryTool
             try
             {
                 Settings s = Settings.Current;
+
+                UIHelperBase openGroup = helper.AddGroup("Opening the tool");
+                var keyDrop = (UIDropDown)openGroup.AddDropdown("Keyboard shortcut", GantryTool.Tool.HotkeyListener.Choices,
+                    Math.Min((int)s.Hotkey, GantryTool.Tool.HotkeyListener.Choices.Length - 1), index =>
+                    {
+                        if (index >= 0 && index < GantryTool.Tool.HotkeyListener.Choices.Length)
+                        {
+                            s.Hotkey = (byte)index;
+                            Settings.Current.Save();
+                        }
+                    });
+                GantryTool.UI.DropdownToggle.Attach(keyDrop);
+                AddCheckbox(openGroup, "Always show the floating button", s.AlwaysShowButton,
+                    "For when its button in Unified UI is hidden or missing.", v =>
+                    {
+                        s.AlwaysShowButton = v;
+                        GantryTool.Tool.ToolButton.Refresh();
+                    });
 
                 UIHelperBase newGroup = helper.AddGroup("New gantries");
                 AddSlider(newGroup, "Height above road", 2f, 15f, 0.1f, s.HeightAboveRoad, " m",

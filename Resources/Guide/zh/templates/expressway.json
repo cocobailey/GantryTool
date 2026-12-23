@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "expressway",
+  "name": "Expressway (straight on)",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "here",
+  "minWidth": 240,
+  "items": [
+    {
+      "type": "shield",
+      "network": "G",
+      "number": "2",
+      "height": 42.0,
+      "auto": "shield"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "天津",
+              "height": 19.5,
+              "auto": "native"
+            },
+            {
+              "type": "text",
+              "text": "Tianjin",
+              "height": 12.0,
+              "auto": "name"
+            }
+          ]
+        },
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "济南",
+              "height": 19.5,
+              "auto": "native2"
+            },
+            {
+              "type": "text",
+              "text": "Jinan",
+              "height": 12.0,
+              "auto": "name2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 26.5
+        },
+        {
+          "type": "arrow",
+          "direction": "down",
+          "height": 26.5
+        }
+      ],
+      "justify": "between"
+    }
+  ]
+}

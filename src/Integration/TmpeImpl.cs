@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using GantryTool.Detect;
 using TrafficManager.API;
@@ -54,6 +55,44 @@ namespace GantryTool.Integration
         public static float GetSpeedLimit(uint laneId, NetInfo.Lane laneInfo)
         {
             return Implementations.ManagerFactory.SpeedLimitManager.GetGameSpeedLimit(laneId, laneInfo);
+        }
+
+        // TM:PE's API can read limits but not set them. The manager behind it keeps the limits cars drive by in an array,
+        // worked out from the ones it saves; only that array is written here.
+        private static float[] _inForce;
+        private static Func<uint, float> _own;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static bool FindLimits()
+        {
+            _inForce = null;
+            _own = null;
+            object manager = Implementations.ManagerFactory.SpeedLimitManager;
+            FieldInfo field = manager.GetType().GetField("cachedLaneSpeedLimits_", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo own = manager.GetType().GetMethod("CalculateGameSpeedLimit", new[] { typeof(uint) });
+            _inForce = field != null ? field.GetValue(manager) as float[] : null;
+            if (_inForce == null || own == null || own.ReturnType != typeof(float))
+            {
+                return false;
+            }
+
+            _own = (Func<uint, float>)Delegate.CreateDelegate(typeof(Func<uint, float>), manager, own);
+            return true;
+        }
+
+        public static float OwnLimit(uint laneId)
+        {
+            return _own(laneId);
+        }
+
+        public static float InForce(uint laneId)
+        {
+            return _inForce[laneId];
+        }
+
+        public static void SetInForce(uint laneId, float limit)
+        {
+            _inForce[laneId] = limit;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

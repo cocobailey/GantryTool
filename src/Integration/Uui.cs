@@ -120,8 +120,8 @@ namespace GantryTool.Integration
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static UIComponent Register(ToolBase tool, Texture2D icon)
         {
-            // No UUI hotkey: Ctrl+Shift+G is handled by HotkeyListener so it works with or without UUI.
-            return UUIHelpers.RegisterToolButton("GantryTool", null, "Gantry and Signs Tool (Ctrl+Shift+G)", tool, icon);
+            // No UUI hotkey: the shortcut is handled by HotkeyListener so it works with or without UUI.
+            return UUIHelpers.RegisterToolButton("GantryTool", null, "Gantry and Signs Tool (" + GantryTool.Tool.HotkeyListener.Current + ")", tool, icon);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

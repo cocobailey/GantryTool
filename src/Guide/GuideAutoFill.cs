@@ -38,6 +38,8 @@ namespace GantryTool.Guide
         public const string PartDirection = "direction";
         public const string PartName = "name";
         public const string PartSecondName = "name2";
+        public const string PartNative = "native";  // the big Korean or Chinese name over PartName's English one
+        public const string PartSecondNative = "native2";
         public const string FilledKey = "autoFilled"; // on the sign: its words came from the map, so it can follow the map
         public const string EditedKey = "autoEdited"; // on a part: the player wrote this themselves, so leave it be
         public const string PartSample = "sample";  // only there to show what the sign can look like; goes once it's filled in
@@ -182,6 +184,20 @@ namespace GantryTool.Guide
             }
         }
 
+        /// <summary>True for a name in Korean, Chinese or Japanese letters.</summary>
+        private static bool IsAsian(string name)
+        {
+            foreach (char c in name)
+            {
+                if (c >= '\u1100')
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void Update(Dictionary<string, object> root, Dictionary<string, object> parent, RoadFacts road, string second)
         {
             List<object> items = Json.Arr(parent, "items");
@@ -220,11 +236,29 @@ namespace GantryTool.Guide
                         }
 
                         break;
+                    case PartNative:
+                        if (IsAsian(road.Name))
+                        {
+                            item["text"] = road.Name;
+                        }
+
+                        break;
+                    case PartSecondNative:
+                        if (second != null && IsAsian(second))
+                        {
+                            item["text"] = second;
+                        }
+
+                        break;
                     case PartName:
-                        item["text"] = road.Name;
+                        if (!IsAsian(road.Name) || !HasPart(root, PartNative))
+                        {
+                            item["text"] = road.Name;
+                        }
+
                         break;
                     case PartSecondName:
-                        if (second != null)
+                        if (second != null && (!IsAsian(second) || !HasPart(root, PartSecondNative)))
                         {
                             item["text"] = second;
                         }
@@ -268,7 +302,7 @@ namespace GantryTool.Guide
             RoadFacts first = roads[0];
             string second = roads.Count > 1 && CanWrite(theme, roads[1].Name) ? roads[1].Name : null;
             bool onShield = first.Number != null && HasPart(part, PartShield);
-            Write(doc, part, first, second, onShield);
+            Write(doc, part, first, second, onShield, HasPart(part, PartNative));
             return true;
         }
 
@@ -283,7 +317,7 @@ namespace GantryTool.Guide
 
             foreach (char c in text)
             {
-                if (!font.Has(c))
+                if (!GuideAssets.FontFor(c, font).Has(c))
                 {
                     return false;
                 }
@@ -319,7 +353,7 @@ namespace GantryTool.Guide
             return words != null && words.Count == 4 && words[i] is string ? (string)words[i] : english;
         }
 
-        private static void Write(Dictionary<string, object> root, Dictionary<string, object> parent, RoadFacts road, string second, bool onShield)
+        private static void Write(Dictionary<string, object> root, Dictionary<string, object> parent, RoadFacts road, string second, bool onShield, bool native)
         {
             List<object> items = Json.Arr(parent, "items");
             if (items == null)
@@ -335,7 +369,7 @@ namespace GantryTool.Guide
                     continue;
                 }
 
-                Write(root, item, road, second, onShield);
+                Write(root, item, road, second, onShield, native);
                 bool keep = true;
                 switch (Json.Str(item, PartKey))
                 {
@@ -355,8 +389,26 @@ namespace GantryTool.Guide
                         }
 
                         break;
-                    case PartName:
+                    // A name in the sign's own language is the big one, and has no English to go under it. An English one
+                    // goes under the sample, for the player to write over.
+                    case PartNative:
                         keep = !onShield;
+                        if (keep && IsAsian(road.Name))
+                        {
+                            item["text"] = road.Name;
+                        }
+
+                        break;
+                    case PartSecondNative:
+                        keep = second != null;
+                        if (keep && IsAsian(second))
+                        {
+                            item["text"] = second;
+                        }
+
+                        break;
+                    case PartName:
+                        keep = !onShield && !(native && IsAsian(road.Name));
                         if (keep)
                         {
                             item["text"] = road.Name;
@@ -364,7 +416,7 @@ namespace GantryTool.Guide
 
                         break;
                     case PartSecondName:
-                        keep = second != null;
+                        keep = second != null && !(native && IsAsian(second));
                         if (keep)
                         {
                             item["text"] = second;

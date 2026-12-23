@@ -5,7 +5,7 @@
   "name": "Distances",
   "scheme": "green",
   "align": "center",
-  "minWidth": 220,
+  "minWidth": 264,
   "items": [
     {
       "type": "row",
@@ -17,19 +17,20 @@
             {
               "type": "text",
               "text": "대전",
-              "height": 14
+              "height": 19.5
             },
             {
               "type": "text",
               "text": "Daejeon",
-              "height": 6.5
+              "height": 12.0
             }
           ],
           "align": "center"
         },
         {
           "type": "text",
-          "text": "54 km"
+          "text": "54 km",
+          "height": 18.0
         }
       ]
     },
@@ -43,19 +44,20 @@
             {
               "type": "text",
               "text": "대구",
-              "height": 14
+              "height": 19.5
             },
             {
               "type": "text",
               "text": "Daegu",
-              "height": 6.5
+              "height": 12.0
             }
           ],
           "align": "center"
         },
         {
           "type": "text",
-          "text": "176 km"
+          "text": "176 km",
+          "height": 18.0
         }
       ]
     },
@@ -69,19 +71,20 @@
             {
               "type": "text",
               "text": "부산",
-              "height": 14
+              "height": 19.5
             },
             {
               "type": "text",
               "text": "Busan",
-              "height": 6.5
+              "height": 12.0
             }
           ],
           "align": "center"
         },
         {
           "type": "text",
-          "text": "288 km"
+          "text": "288 km",
+          "height": 18.0
         }
       ]
     }

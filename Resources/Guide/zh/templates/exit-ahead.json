@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "exit-ahead",
+  "name": "Exit in 2 km",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 180,
+  "items": [
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "出口",
+              "height": 11.0
+            },
+            {
+              "type": "shield",
+              "network": "EXIT",
+              "number": "48",
+              "height": 18.0
+            }
+          ],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "type": "shield",
+      "network": "NR",
+      "number": "324",
+      "height": 24.0
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "云霄",
+              "height": 19.5,
+              "auto": "native"
+            },
+            {
+              "type": "text",
+              "text": "Yunxiao",
+              "height": 12.0,
+              "auto": "name"
+            }
+          ]
+        },
+        {
+          "type": "column",
+          "align": "center",
+          "items": [
+            {
+              "type": "text",
+              "text": "常山",
+              "height": 19.5,
+              "auto": "native2"
+            },
+            {
+              "type": "text",
+              "text": "Changshan",
+              "height": 12.0,
+              "auto": "name2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "2",
+              "height": 18.0
+            },
+            {
+              "type": "text",
+              "text": "km",
+              "height": 11.0
+            }
+          ],
+          "align": "center"
+        },
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 26.5
+        }
+      ],
+      "justify": "between"
+    }
+  ]
+}

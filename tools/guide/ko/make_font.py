@@ -15,7 +15,7 @@ import make_assets as m  # noqa: E402
 
 FONT = os.path.join("tools", "guide", "ko", "fonts", "NotoSansKR-Bold.otf")
 OUT = os.path.join("Resources", "Guide", "ko", "NotoSansKR.gbf")
-EM = int(sys.argv[1]) if len(sys.argv) > 1 else 96
+EM = int(sys.argv[1]) if len(sys.argv) > 1 else 80
 
 
 def common_hangul():
@@ -56,6 +56,7 @@ def main():
         f.write(struct.pack("<i", 0))   # no kerning: Hangul is set on a fixed grid
         for d in data:
             f.write(d)
+    m.pack_font(OUT)
     print(OUT, len(glyphs), "glyphs,", os.path.getsize(OUT), "bytes at em", EM)
 
 

@@ -1,0 +1,63 @@
+{
+  "formatVersion": 1,
+  "theme": "zh",
+  "id": "exit",
+  "name": "Exit",
+  "scheme": "green",
+  "align": "center",
+  "autoRoad": "exit",
+  "minWidth": 168,
+  "items": [
+    {
+      "type": "tab",
+      "align": "right",
+      "items": [
+        {
+          "type": "row",
+          "items": [
+            {
+              "type": "text",
+              "text": "出口",
+              "height": 11.0
+            },
+            {
+              "type": "shield",
+              "network": "EXIT",
+              "number": "98",
+              "height": 18.0
+            }
+          ],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "type": "column",
+      "align": "center",
+      "items": [
+        {
+          "type": "text",
+          "text": "婺源",
+          "height": 25.0,
+          "auto": "native"
+        },
+        {
+          "type": "text",
+          "text": "Wuyuan",
+          "height": 12.0,
+          "auto": "name"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "arrow",
+          "direction": "up-right",
+          "height": 31.0
+        }
+      ]
+    }
+  ]
+}

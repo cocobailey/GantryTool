@@ -26,6 +26,7 @@ namespace GantryTool.Integration
         {
             _active = false;
             _errorLogged = false;
+            CanLower = false;
             try
             {
                 if (!IsTmpeEnabled())
@@ -37,6 +38,20 @@ namespace GantryTool.Integration
                 TmpeImpl.Subscribe(OnSegmentModified);
                 _subscribed = true;
                 _active = true;
+                try
+                {
+                    CanLower = TmpeImpl.FindLimits();
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("TM:PE's speed limits can't be reached: " + e.Message);
+                }
+
+                if (!CanLower)
+                {
+                    Log.Warn("This version of TM:PE keeps its limits differently; real speed limits are off");
+                }
+
                 Log.Info("TM:PE detected; banned lanes show red X, bus-only lanes show diamond");
             }
             catch (Exception e)
@@ -61,11 +76,12 @@ namespace GantryTool.Integration
 
             _subscribed = false;
             _active = false;
+            CanLower = false;
         }
 
         /// <summary>
-        /// The lane's effective speed limit in km/h per TM:PE, or NaN when TM:PE isn't enabled (then the caller uses the
-        /// road's own limit). Independent of the restrictions option. Main thread.
+        /// The lane's own speed limit in km/h per TM:PE (not one this mod has lowered for traffic), or NaN when TM:PE isn't
+        /// enabled (then the caller uses the road's own limit). Independent of the restrictions option. Main thread.
         /// </summary>
         public static float GetSpeedKmh(uint laneId, NetInfo.Lane laneInfo)
         {
@@ -76,7 +92,7 @@ namespace GantryTool.Integration
 
             try
             {
-                return TmpeImpl.GetSpeedLimit(laneId, laneInfo) * 50f;
+                return CanLower && SpeedZones.IsLowered(laneId) ? TmpeImpl.OwnLimit(laneId) * 50f : TmpeImpl.GetSpeedLimit(laneId, laneInfo) * 50f;
             }
             catch (Exception e)
             {
@@ -88,6 +104,60 @@ namespace GantryTool.Integration
 
                 _active = false;
                 return float.NaN;
+            }
+        }
+
+        /// <summary>True if real limits can be lowered: TM:PE is on and keeps them where this mod expects.</summary>
+        public static bool CanLower { get; private set; }
+
+        /// <summary>A lane's own limit: the player's in TM:PE, else the road's. 0 if it has none.</summary>
+        public static float OwnKmh(uint laneId)
+        {
+            return Limits(() => TmpeImpl.OwnLimit(laneId) * 50f, 0f);
+        }
+
+        /// <summary>The limit cars in a lane are driving by now.</summary>
+        public static float InForceKmh(uint laneId, float otherwise)
+        {
+            return Limits(() => TmpeImpl.InForce(laneId) * 50f, otherwise);
+        }
+
+        /// <summary>Gives the cars in a lane a lower limit for now. It isn't saved, and TM:PE's own limits stay as they are.</summary>
+        public static bool Lower(uint laneId, float kmh)
+        {
+            return Limits(() =>
+            {
+                TmpeImpl.SetInForce(laneId, kmh / 50f);
+                return true;
+            }, false);
+        }
+
+        /// <summary>Gives a lane its own limit again.</summary>
+        public static void PutBack(uint laneId)
+        {
+            Limits(() =>
+            {
+                TmpeImpl.SetInForce(laneId, TmpeImpl.OwnLimit(laneId));
+                return true;
+            }, false);
+        }
+
+        private static T Limits<T>(Func<T> use, T otherwise)
+        {
+            if (!CanLower)
+            {
+                return otherwise;
+            }
+
+            try
+            {
+                return use();
+            }
+            catch (Exception e)
+            {
+                Log.Error("Changing TM:PE's limits failed; real speed limits are off", e);
+                CanLower = false;
+                return otherwise;
             }
         }
 

@@ -6,14 +6,14 @@
   "scheme": "green",
   "align": "center",
   "autoRoad": "here",
-  "minWidth": 200,
+  "minWidth": 240,
   "items": [
     {
       "type": "shield",
       "network": "E",
       "number": "1",
       "auto": "shield",
-      "height": 24
+      "height": 33.5
     },
     {
       "type": "row",
@@ -21,12 +21,13 @@
         {
           "type": "text",
           "text": "서울",
-          "height": 14
+          "height": 19.5,
+          "auto": "native"
         },
         {
           "type": "text",
           "text": "Seoul",
-          "height": 6.5,
+          "height": 12.0,
           "auto": "name"
         }
       ],
@@ -38,12 +39,13 @@
         {
           "type": "text",
           "text": "수원",
-          "height": 14
+          "height": 19.5,
+          "auto": "native2"
         },
         {
           "type": "text",
           "text": "Suwon",
-          "height": 6.5,
+          "height": 12.0,
           "auto": "name2"
         }
       ],
@@ -56,12 +58,12 @@
         {
           "type": "arrow",
           "direction": "down",
-          "height": 19
+          "height": 26.5
         },
         {
           "type": "arrow",
           "direction": "down",
-          "height": 19
+          "height": 26.5
         }
       ]
     }

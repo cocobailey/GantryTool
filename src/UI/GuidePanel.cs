@@ -154,6 +154,7 @@ namespace GantryTool.UI
 
             if (Tool == null || !Tool.enabled || Tool.SelectedHeadGantry != _gantryId || Tool.SelectedHead != _head)
             {
+                Log.Info("Sign editor closed: " + (Tool == null || !Tool.enabled ? "the tool was turned off" : Tool.SelectedHead < 0 ? "nothing selected" : "something else selected"));
                 CommitText();
                 Hide();
                 return;
@@ -201,7 +202,7 @@ namespace GantryTool.UI
         /// <summary>Ctrl+C and Ctrl+V, unless they're for the text being typed.</summary>
         private void CopyPasteKeys(Gantry g)
         {
-            if (!(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) || UIView.HasInputFocus())
+            if (!(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || TextKeys.Command) || UIView.HasInputFocus())
             {
                 return;
             }
@@ -898,28 +899,44 @@ namespace GantryTool.UI
             });
             remove.isEnabled = count > 1;
             float right = 5f * (Number + Gap) + 52f + 60f + 2f * Gap;
-            float when = 120f, slider = _content.width - right - when - 12f;
+            float when = 190f, slider = _content.width - right - when - 12f;
             MiniSlider(row, right + 6f, 0f, slider, "Seconds each", GuidePages.MinSeconds, GuidePages.MaxSeconds, 1f, GuidePages.Seconds(_doc), v =>
             {
                 _doc[GuidePages.SecondsKey] = (double)v;
                 Commit(g, "message time");
             });
-            bool busy = Json.Str(_doc, GuidePages.WhenKey) == GuidePages.WhenBusy;
-            UIButton show = RowButton(row, _content.width - when, when, busy ? "In heavy traffic" : "Always on", "Always on, or blank unless the road below has heavy traffic", () =>
+            string[] whens = { null, GuidePages.WhenBusy, GuidePages.WhenLowered };
+            int chosen = Mathf.Max(0, Array.IndexOf(whens, Json.Str(_doc, GuidePages.WhenKey)));
+            bool busy = whens[chosen] == GuidePages.WhenBusy;
+            UIDropDown show = Dropdown(row, _content.width - when, when, new[] { "Always on", "In heavy traffic", "When limits are lowered" }, chosen, index =>
             {
                 CommitText();
-                if (busy)
+                if (index <= 0)
                 {
                     _doc.Remove(GuidePages.WhenKey);
                 }
                 else
                 {
-                    _doc[GuidePages.WhenKey] = GuidePages.WhenBusy;
+                    _doc[GuidePages.WhenKey] = whens[index];
                 }
 
                 ChangedMessages(g);
             });
-            show.textScale = 0.7f;
+            show.tooltip = "When the sign shows its messages; it's blank the rest of the time";
+            if (whens[chosen] == GuidePages.WhenLowered)
+            {
+                bool able, now;
+                lock (GantryManager.Lock)
+                {
+                    able = LiveSigns.HasLimitsFacing(g, _shown.Side);
+                    now = LiveSigns.LoweredFacing(g, _shown.Side);
+                }
+
+                var limits = _content.AddUIComponent<UIPanel>();
+                limits.size = new Vector2(_content.width, 20f);
+                UIUtils.CreateLabel(limits, !able ? "Stays blank: this gantry needs speed limits with \"Lower speeds in heavy traffic\" on" : now ? "Right now: limits lowered" : "Right now: limits normal", 0.75f).relativePosition = new Vector3(2f, 2f);
+            }
+
             if (busy)
             {
                 var heavy = _content.AddUIComponent<UIPanel>();
@@ -2006,6 +2023,10 @@ namespace GantryTool.UI
                     {
                         LaneEndsControls(box, g);
                     }
+                    else if (Array.IndexOf(HazardIcons, Json.Str(_selected, "name", "")) >= 0)
+                    {
+                        HazardControls(box, g);
+                    }
                     else
                     {
                         UIUtils.CreateLabel(box, "A picture: drag it to move it, or use the buttons below", 0.8f).relativePosition = new Vector3(0f, 8f);
@@ -2014,6 +2035,7 @@ namespace GantryTool.UI
                     break;
                 case "tab":
                     UIUtils.CreateLabel(box, "Exit tab: click its text to change it", 0.8f).relativePosition = new Vector3(0f, 8f);
+                    LineControls(box, g);
                     break;
                 default:
                     if (Json.Has(_doc, GuidePictures.PartKey))
@@ -2039,6 +2061,13 @@ namespace GantryTool.UI
             _selectedPath = PathOf(_doc, _selected, "");
             string place;
             Dictionary<string, object> line = GuideFit.LineOf(_doc, _selectedPath, out place);
+            Dictionary<string, object> tab = GuideFit.TabOf(_doc, _selectedPath);
+            if (tab != null)
+            {
+                TabControls(box, row, g, tab);
+                return row;
+            }
+
             if (line == null)
             {
                 return row;
@@ -2064,6 +2093,41 @@ namespace GantryTool.UI
             }
 
             return row;
+        }
+
+        /// <summary>Which side of the sign an exit tab is on, and the yellow LEFT plate for an exit on the left.</summary>
+        private void TabControls(UIPanel box, UIPanel row, Gantry g, Dictionary<string, object> tab)
+        {
+            UIUtils.CreateLabel(row, "Tab", 0.75f).relativePosition = new Vector3(0f, 10f);
+            string align = Json.Str(tab, "align", "right");
+            string side = align == "start" ? "left" : align == "left" || align == "center" ? align : "right";
+            string[] sides = { "left", "center", "right" };
+            string[] labels = { "Left", "Centre", "Right" };
+            const float X = 50f, W = 62f;
+            for (int i = 0; i < sides.Length; i++)
+            {
+                string to = sides[i];
+                UIButton b = RowButton(row, X + i * (W + 4f), W, labels[i], "Put the tab on the " + labels[i].ToLowerInvariant() + " of the sign", () =>
+                {
+                    tab["align"] = to;
+                    Commit(g, "sign content");
+                    _rebuild = true;
+                });
+                if (side == to)
+                {
+                    b.normalBgSprite = "ButtonMenuPressed";
+                }
+            }
+
+            float third = (_content.width - 24f) / 3f;
+            bool has = GuideFit.HasLeftPlate(tab);
+            UIButton plate = RowButton(box, 2f * (third + 12f), third, has ? "Remove LEFT plate" : "+ LEFT plate", "A yellow LEFT before the exit number", () =>
+            {
+                GuideFit.SetLeftPlate(tab, !has);
+                Commit(g, "sign content");
+                _rebuild = true;
+            });
+            plate.relativePosition = new Vector3(2f * (third + 12f), ControlsY + 6f);
         }
 
         private void TextControls(UIPanel box, Gantry g)
@@ -2566,6 +2630,24 @@ namespace GantryTool.UI
                 if (index >= 0 && index < names.Length)
                 {
                     item["name"] = names[index];
+                    Commit(g, "sign content");
+                }
+            });
+        }
+
+        private static readonly string[] HazardIcons = { "warning", "hazard-queue", "hazard-accident", "hazard-roadworks", "hazard-slippery", "hazard-fog" };
+        private static readonly string[] HazardLabels = { "Warning (!)", "Queue", "Accident", "Roadworks", "Slippery road", "Fog" };
+
+        /// <summary>The hazard a UK smart motorway sign warns of.</summary>
+        private void HazardControls(UIPanel box, Gantry g)
+        {
+            Dictionary<string, object> item = _selected;
+            UIUtils.CreateLabel(box, "Hazard", 0.8f).relativePosition = Vector3.zero;
+            Dropdown(box, 0f, 18f, (_content.width - 6f) / 2f, HazardLabels, Mathf.Max(0, Array.IndexOf(HazardIcons, Json.Str(item, "name", ""))), index =>
+            {
+                if (index >= 0 && index < HazardIcons.Length)
+                {
+                    item["name"] = HazardIcons[index];
                     Commit(g, "sign content");
                 }
             });
