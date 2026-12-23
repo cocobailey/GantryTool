@@ -10,7 +10,7 @@ namespace GantryTool
 {
     public sealed class Mod : IUserMod
     {
-        public const string Version = "2.1.0-dev18";
+        public const string Version = "2.1.0";
 
         public string Name => "Gantry and Signs Tool";
 

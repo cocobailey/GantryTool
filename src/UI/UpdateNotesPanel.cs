@@ -13,7 +13,7 @@ namespace GantryTool.UI
     public sealed class UpdateNotesPanel : UIPanel
     {
         /// <summary>The feature release these notes describe; bump it with new notes.</summary>
-        public const string NotesVersion = "2.0";
+        public const string NotesVersion = "2.1";
 
         private const string ChangeNotesUrl = "https://steamcommunity.com/sharedfiles/filedetails/changelog/3814479293";
         private const float PanelWidth = 460f;
@@ -21,10 +21,11 @@ namespace GantryTool.UI
 
         private static readonly string[][] Notes =
         {
-            new[] { "Guide signs", "direction, exit, HOV and message signs for six countries. Click a gantry, then Add guide sign; click any part of the sign to change it." },
-            new[] { "New gantries", "cantilevers, median T, gantries hung from a bridge, six looks, paint colours, catwalks and sign lamps." },
-            new[] { "Live signals", "speed signals that drop when traffic slows, and signals that change between your own LED messages." },
-            new[] { "Your gantries are safe", "everything you already built stays as it was. New gantries now start empty, so you choose signals or a guide sign." }
+            new[] { "More countries", "Spanish, South Korean and Chinese guide signs, and Chinese, Japanese and Korean text on any country's." },
+            new[] { "Variable speed limits", "cars can now obey the lower speeds in heavy traffic (needs TM:PE). Turn it on in a gantry's Signals tab." },
+            new[] { "More for your signs", "pictures on top for graffiti or wear, a colour wheel, left exit tabs, and flashing lamps on signals." },
+            new[] { "At night", "guide signs are dimmer and their lamps come on by themselves. Set the glow in the options." },
+            new[] { "Can't find the button?", "the options can change the shortcut and always show the floating button." }
         };
 
         /// <summary>Shows the notes if this player hasn't seen them yet. Call after the city has loaded.</summary>

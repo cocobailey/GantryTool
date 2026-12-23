@@ -4,10 +4,10 @@ A Cities: Skylines 1 mod for placing overhead sign gantries. They carry two kind
 
 - **Lane signals**: LED signal heads over each lane, with two faces, one for each direction. They show lane arrows
   and crosses, speed limits, warnings and your own text or pictures, in six regional styles.
-- **Guide signs** (new in 2.0): printed direction, exit, HOV and message signs in six countries' styles, built in
+- **Guide signs**: printed direction, exit, HOV and message signs in the styles of nine countries and regions, built in
   an editor and fitted over the lanes they're about.
 
-Gantries are visual only and never change how traffic behaves.
+Gantries are visual only, unless you turn on [variable speed limits](#variable-speed-limits) for one.
 
 Requires the **Harmony** workshop item (CitiesHarmony, 2040656402).
 
@@ -15,7 +15,7 @@ Requires the **Harmony** workshop item (CitiesHarmony, 2040656402).
 
 | Action | How |
 |---|---|
-| Open / close the tool | The Gantry Tool icon in the **Unified UI** toolbar if you use UUI, otherwise the floating **Π** button (drag it by its top strip); or **Ctrl+Shift+G** |
+| Open / close the tool | The Gantry Tool icon in the **Unified UI** toolbar if you use UUI, otherwise the floating **Π** button (drag it by its top strip); or **Ctrl+Shift+G** (the options can change the shortcut and always show the button) |
 | Place a gantry | Left-click the first post, then left-click the second (span 6–80 m). The preview shows the real beam height and a circle per detected lane. |
 | Edit a gantry | Left-click its steel. Drag the post handles to move a post, the centre handle to move the whole gantry, or the ring to rotate it. The **Gantry** panel has its settings. |
 | Edit a signal | Left-click a signal head. Drag it along the beam, or drag its corner to resize it. The **Lane signal** panel has its signs. |
@@ -29,6 +29,8 @@ can make new gantries start with either instead.
 
 ### Gantry panel
 
+The settings are in three tabs: **Structure**, **Signals** and **Guide signs**.
+
 | Setting | |
 |---|---|
 | Type | **Span** (a post at each end), **Cantilever** (one post, either end), **Median T** (one post in the middle), or **On bridge** (no posts: a bar hung under the edge of a bridge or raised road running along it, which snaps under the deck) |
@@ -38,9 +40,10 @@ can make new gantries start with either instead.
 | Height above road | Beam underside above the highest road it crosses (default 5.5 m) |
 | Truss depth | Height of the truss |
 | Signal box size | This gantry's box size, or the default from the options |
-| Lane signals | Automatic signals over each lane; off for a signs-only gantry |
-| No red Xs on the back of signals | The back of each signal shows nothing instead of a red ✕ |
-| Lower speed signals in heavy traffic | See [Live signals](#live-signals) |
+| Signals over the lanes | Automatic signals over each lane; off for a signs-only gantry |
+| No red Xs on the back | The back of each signal shows nothing instead of a red ✕ |
+| Flashing lamps | Amber lamps at the corners of signals that show a restriction, as on UK motorways; red with a red ✕ |
+| Lower speeds in heavy traffic, cars obey the lower speeds, length of road | See [Live signals](#live-signals) |
 | Catwalk, lamps on guide signs | A walkway along the beam, and lamps over the guide signs |
 
 **Add signal** adds a signal head beyond the automatic one per lane, and **Add guide sign** adds a guide sign (up to 8
@@ -111,13 +114,18 @@ signs per city; signs no head uses are dropped when the city is saved.
   way line up and share a size unless you set one.
 
 Ready-made signs come in **Direction signs**, **Exits**, **HOV and bus lanes** and **Other signs** (messages,
-services, lane closed, blank), for the **United States, Canada, United Kingdom, Netherlands, Europe (German style)
-and Australia / New Zealand**. Canada includes B.C. and Ontario HOV and bus lane signs, from the provinces' sign
+services, lane closed, blank), for the **United States, Canada, United Kingdom, Netherlands, Europe (German style),
+Spain, South Korea, China and Australia / New Zealand**. Canada includes B.C. and Ontario HOV and bus lane signs, from the provinces' sign
 catalogues. Each city keeps the country it was started with; the options set the one for new cities.
 
 - **Road names**: new signs start with the name of the road below, or of the road the next exit leads to.
   **Fill in from the road** does it again, and signs follow a renamed road, except words you've changed yourself.
-- **Message signs**: up to 5 messages that change on their own, always or only in heavy traffic.
+- **Chinese, Japanese and Korean text** works on every country's guide signs, but not on LED signals or message signs.
+- **Message signs**: up to 5 messages that change on their own, always, only in heavy traffic, or only while the speed
+  limits on the same gantry are lowered.
+- **Pictures on top**: up to four over the whole sign, such as graffiti or wear, each moved, sized and faded.
+- **Exit tabs** go on the left, centre or right; **+ LEFT plate** adds the yellow plate of a left exit.
+- **Raise**, on the Placement page, lifts a sign clear of the signals under it.
 - **Your own pictures**: PNG or JPG, on part of a sign or covering it all. They're saved with the city.
 - **Copy and reuse**: Ctrl+C / Ctrl+V, copy to the other side, copy along a road, add an advance sign on the
   gantry before, or **Save as my sign...** to reuse in any city. **Export my signs** and **Import sign packs**
@@ -127,13 +135,26 @@ catalogues. Each city keeps the country it was started with; the options set the
 
 ## Live signals
 
-With **Lower speed signals in heavy traffic** on, speed signals step down when traffic under the gantry slows:
+With **Lower speeds in heavy traffic** on, speed signals step down when traffic under the gantry slows:
 20 km/h (or the mph equivalent) at a time, three steps at most, never below 30. Traffic counts as heavy when cars
 drive on average this far under the limit (30% by default; set in the options), measured every 5 seconds and
-smoothed so one car braking doesn't flick the signs. Canadian speed signs flash their beacon while lowered.
+smoothed so one car braking doesn't flick the signs. Only cars that have reached the gantry count, up to about 300 m
+ahead, and cars speeding up away from a queue count as moving. Canadian speed signs flash their beacon while lowered.
 
-Message signs and changing messages set to **only in heavy traffic** use the same measure. Cars themselves don't slow
-down: the signs are advisory.
+Message signs and changing messages set to **only in heavy traffic** use the same measure. The signs are
+advisory unless the gantry has variable speed limits.
+
+### Variable speed limits
+
+With TM:PE, **Cars obey the lower speeds** makes the lowered limit real from the gantry onward. **Length of road** sets
+how far (200 m to 3 km), and the stretch is highlighted while the panel is open. It ends sooner at the next gantry with
+speed signs, a junction or a wider road.
+
+- The limit drops two steps at most, and never below 60% of the road's own.
+- A lowered limit can hold up traffic by itself, so the real one goes back to normal after about two minutes and waits
+  longer each time before trying again. The signs stay lowered for as long as there's a queue.
+- Some drivers may choose another route while it's lowered.
+- TM:PE's own limits aren't changed and nothing is written to the save, so no road can be left with a lowered limit.
 
 ### TM:PE
 
@@ -160,6 +181,8 @@ on a Mac). Pictures and saved signs live in the `GantryTool` folder next to it.
 
 | Option | Default | Applies to |
 |---|---|---|
+| Keyboard shortcut | Ctrl+Shift+G | Opening the tool |
+| Always show the floating button | off | For when the Unified UI button is hidden or missing |
 | Height above road, truss depth | 5.5 m, 1.5 m | New gantries; the button applies them to all |
 | New gantries start with | Ask | Ask, lane signals or a guide sign |
 | New gantry type, built from | Span, box truss | New gantries |
@@ -172,15 +195,17 @@ on a Mac). Pictures and saved signs live in the `GantryTool` folder next to it.
 | Default signal style | Europe | Every gantry set to "Default" |
 | Signal size | 1.2 m | Gantries without their own box size |
 | Steel brightness | 0.62 | All gantries |
+| Guide sign glow at night | 8% | Guide signs without lamps |
+| Compress guide sign pictures | on | All guide signs; uses about an eighth of the memory |
 | Use TM:PE lane restrictions | on | All gantries |
 | Road search padding | 128 m | Raise if very long Network Anarchy segments are missed |
 | Debug logging | off | Per-lane details in the game log |
 
 ## Compatibility
 
-Saves made with 2.0 still load in 1.x: guide signs, the gantry types and looks, and live signals are kept in save
+Saves made with 2.x still load in 1.x: guide signs, the gantry types and looks, and live signals are kept in save
 blocks of their own that older versions don't read. There, every gantry is a box truss span with automatic lane
-signals, as 1.x builds them. Opening the city in 2.0 again brings everything back, even if it was saved in 1.x in
+signals, as 1.x builds them. Opening the city in 2.x again brings everything back, even if it was saved in 1.x in
 between, except on gantries moved or deleted there. Gantries placed with 1.x keep their exact height and look.
 
 Works on Windows and macOS, and with FPS Booster (2.0 fixes its "errors during patching" message for this mod).
@@ -241,7 +266,8 @@ In short:
 - **Save data:** `GantryTool` is the 1.0 format (v3), so 1.0 can still read it. `GantryTool.Ext` holds per-gantry
   settings added since, matched to gantries by id and post positions. `GantryTool.Custom` holds the custom sign
   library and `GantryTool.Heads` added signals. 2.0 adds `GantryTool.Guide` (guide sign designs),
-  `GantryTool.GuidePictures`, `GantryTool.Country` and `GantryTool.Live` (live speed and changing messages).
+  `GantryTool.GuidePictures`, `GantryTool.Country` and `GantryTool.Live` (live speed and changing messages). 2.1 adds
+  `GantryTool.Limits` (which gantries have variable speed limits, and how far).
   Lanes and meshes are always recomputed on load.
 
 Logs are prefixed `[GantryTool]`.
