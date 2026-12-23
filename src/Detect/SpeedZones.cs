@@ -32,7 +32,7 @@ namespace GantryTool.Detect
         private const float Unlimited = 140f; // TM:PE's fastest limit; "no limit" is lowered from here
 
         private static readonly Dictionary<uint, float> Wanted = new Dictionary<uint, float>();
-        private static readonly HashSet<uint> Lowered = new HashSet<uint>();
+        private static readonly Dictionary<uint, float> Lowered = new Dictionary<uint, float>(); // and their own limits (km/h) then
         private static readonly Dictionary<uint, List<Gantry>> Owners = new Dictionary<uint, List<Gantry>>();
         private static readonly List<uint> Stale = new List<uint>();
         private static readonly List<uint> Zone = new List<uint>();
@@ -50,7 +50,7 @@ namespace GantryTool.Detect
         /// <summary>True if this lane's limit is lowered now, so TM:PE's working copy isn't the road's own.</summary>
         public static bool IsLowered(uint laneId)
         {
-            return Lowered.Contains(laneId);
+            return Lowered.ContainsKey(laneId);
         }
 
         /// <summary>The number on the signs read by traffic in a direction, before lowering; the slowest if they differ. 0 = none.</summary>
@@ -238,7 +238,7 @@ namespace GantryTool.Detect
             }
 
             Stale.Clear();
-            foreach (uint lane in Lowered)
+            foreach (uint lane in Lowered.Keys)
             {
                 if (!Wanted.ContainsKey(lane))
                 {
@@ -248,15 +248,16 @@ namespace GantryTool.Detect
 
             foreach (uint lane in Stale)
             {
-                Tmpe.PutBack(lane);
+                Tmpe.PutBack(lane, Lowered[lane]);
                 Lowered.Remove(lane);
             }
 
             foreach (KeyValuePair<uint, float> kv in Wanted)
             {
-                if (Tmpe.Lower(kv.Key, kv.Value))
+                float own = Tmpe.OwnKmh(kv.Key);
+                if (own > 0f && Tmpe.Lower(kv.Key, kv.Value))
                 {
-                    Lowered.Add(kv.Key);
+                    Lowered[kv.Key] = own;
                 }
             }
         }
@@ -299,12 +300,12 @@ namespace GantryTool.Detect
             return text;
         }
 
-        /// <summary>Puts every limit back, on leaving the city.</summary>
+        /// <summary>Puts every limit back, on leaving the city or if something goes wrong.</summary>
         public static void Reset()
         {
-            foreach (uint lane in Lowered)
+            foreach (KeyValuePair<uint, float> kv in Lowered)
             {
-                Tmpe.PutBack(lane);
+                Tmpe.PutBack(kv.Key, kv.Value);
             }
 
             Lowered.Clear();

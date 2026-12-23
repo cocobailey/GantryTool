@@ -92,7 +92,7 @@ namespace GantryTool.Integration
 
             try
             {
-                return CanLower && SpeedZones.IsLowered(laneId) ? TmpeImpl.OwnLimit(laneId) * 50f : TmpeImpl.GetSpeedLimit(laneId, laneInfo) * 50f;
+                return SpeedZones.IsLowered(laneId) ? TmpeImpl.OwnLimit(laneId) * 50f : TmpeImpl.GetSpeedLimit(laneId, laneInfo) * 50f;
             }
             catch (Exception e)
             {
@@ -132,14 +132,36 @@ namespace GantryTool.Integration
             }, false);
         }
 
-        /// <summary>Gives a lane its own limit again.</summary>
-        public static void PutBack(uint laneId)
+        /// <summary>
+        /// Gives a lane its own limit again. Never throws, and works even after something else here has failed, so no road is
+        /// left with a lowered limit. <paramref name="before"/> is what it was when it was lowered, in case TM:PE can't say.
+        /// </summary>
+        public static void PutBack(uint laneId, float before)
         {
-            Limits(() =>
+            try
             {
-                TmpeImpl.SetInForce(laneId, TmpeImpl.OwnLimit(laneId));
-                return true;
-            }, false);
+                float own;
+                try
+                {
+                    own = TmpeImpl.OwnLimit(laneId);
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("TM:PE couldn't give a lane's limit, so it gets the one it had: " + e.Message);
+                    own = before / 50f;
+                }
+
+                if (own <= 0f)
+                {
+                    return; // the road is gone; TM:PE sets the limit itself if the lane is used again
+                }
+
+                TmpeImpl.SetInForce(laneId, own);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Putting a speed limit back failed", e);
+            }
         }
 
         private static T Limits<T>(Func<T> use, T otherwise)

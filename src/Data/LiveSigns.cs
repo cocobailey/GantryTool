@@ -62,6 +62,7 @@ namespace GantryTool.Data
         public static readonly byte[] SecondsChoices = { 5, 10, 20, 60 };
 
         private static float _next, _nextTraffic;
+        private static bool _trafficErrorLogged;
         private static readonly Dictionary<int, int> Measured = new Dictionary<int, int>(), MeasuredOwn = new Dictionary<int, int>();
         private static readonly List<int> Gone = new List<int>();
         private static int _editGantry, _editSign;
@@ -232,7 +233,21 @@ namespace GantryTool.Data
 
                     if (traffic)
                     {
-                        ReadTraffic(g);
+                        try
+                        {
+                            ReadTraffic(g);
+                        }
+                        catch (Exception e)
+                        {
+                            // One gantry's trouble mustn't stop the others, or keep its road's limit lowered.
+                            g.Controls.Clear();
+                            g.ZoneSteps.Clear();
+                            if (!_trafficErrorLogged)
+                            {
+                                _trafficErrorLogged = true;
+                                Log.Error("Measuring traffic at gantry #" + g.Id + " failed", e);
+                            }
+                        }
                     }
 
                     int stamp = Stamp(g, now);

@@ -110,6 +110,7 @@ namespace GantryTool.Data
             catch (Exception e)
             {
                 Log.Error("Keeping road names and live signs up to date failed", e);
+                SpeedZones.Reset(); // no road keeps a lowered limit that nothing is looking after
                 GantryTool.Detect.GuideRoadWatch.PausedUntil = Time.realtimeSinceStartup + 60f;
             }
         }
