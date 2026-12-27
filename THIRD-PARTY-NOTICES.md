@@ -55,6 +55,12 @@ B.C. signs match the official designs. Copyright Province of British Columbia.
 `tools/guide/interstate.svg` and `us_route.svg`, baked into `Resources/Guide/us/*.gim`. CC0 1.0.
 https://github.com/osm-americana/openstreetmap-americana
 
+## Washington State route marker
+
+`tools/guide/wa_route.svg`, baked into `Resources/Guide/us/wa_route.gim`, is the outline of the state route marker for guide
+signs (M1-5A) in the Washington State Department of Transportation's Sign Fabrication Manual, M 55-05, with its number
+sizes, so that Washington signs match the official design.
+
 ## Transport and Motorway fonts
 
 The UK guide signs use Transport Medium, Transport Heavy and Motorway Permanent from https://www.roads.org.uk/fonts.

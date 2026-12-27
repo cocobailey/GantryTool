@@ -1,0 +1,82 @@
+{
+  "formatVersion": 1,
+  "theme": "us",
+  "id": "exit-washington",
+  "name": "Exit guide (Washington)",
+  "scheme": "green",
+  "align": "center",
+  "items": [
+    {
+      "type": "tab",
+      "align": "center",
+      "full": true,
+      "items": [
+        {
+          "type": "text",
+          "text": "EXIT",
+          "height": 10,
+          "font": "RG2014E"
+        },
+        {
+          "type": "text",
+          "text": "127",
+          "height": 15,
+          "font": "RG2014E"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "shield",
+          "network": "WA",
+          "number": "512",
+          "height": 36,
+          "auto": "shield"
+        },
+        {
+          "type": "text",
+          "text": "EAST",
+          "height": 12,
+          "font": "RG2014E",
+          "auto": "direction"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Puyallup",
+      "auto": "name"
+    },
+    {
+      "type": "text",
+      "text": "S Tacoma Way",
+      "auto": "name2"
+    },
+    {
+      "type": "row",
+      "items": [
+        {
+          "type": "text",
+          "text": "EXIT",
+          "height": 12,
+          "font": "RG2014E"
+        },
+        {
+          "type": "text",
+          "text": "1",
+          "height": 15,
+          "font": "RG2014E"
+        },
+        {
+          "type": "text",
+          "text": "MILE",
+          "height": 12,
+          "font": "RG2014E"
+        }
+      ]
+    }
+  ],
+  "autoRoad": "exit"
+}

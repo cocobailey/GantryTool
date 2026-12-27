@@ -284,7 +284,7 @@ namespace GantryTool.UI
 
             _entry = e;
             _preview.texture = e.Texture;
-            FitPicture(_preview, e.Texture, _content.width - 8f, PreviewHeight - 8f, 4f, 4f);
+            FitPicture(_preview, e.Width, e.Height, _content.width - 8f, PreviewHeight - 8f, 4f, 4f);   // the texture may be stretched
             _pictureScale = _preview.width / e.Width;
             PlaceBox(_selectBox, FindPart(_selectedPath));
         }
@@ -517,8 +517,13 @@ namespace GantryTool.UI
 
         private static void FitPicture(UITextureSprite sprite, Texture2D tex, float w, float h, float x, float y)
         {
-            float scale = Mathf.Min(w / tex.width, h / tex.height);
-            sprite.size = new Vector2(tex.width * scale, tex.height * scale);
+            FitPicture(sprite, tex.width, tex.height, w, h, x, y);
+        }
+
+        private static void FitPicture(UITextureSprite sprite, float pictureW, float pictureH, float w, float h, float x, float y)
+        {
+            float scale = Mathf.Min(w / pictureW, h / pictureH);
+            sprite.size = new Vector2(pictureW * scale, pictureH * scale);
             sprite.relativePosition = new Vector3(x + (w - sprite.width) * 0.5f, y + (h - sprite.height) * 0.5f);
         }
 
@@ -1849,7 +1854,7 @@ namespace GantryTool.UI
         {
             GuidePlacement placed = GuideMeshBuilder.Place(g, sign);
             _widthSlider = UIUtils.StyledSlider(helper, _content.width, "Width", 1f, Mathf.Max(MaxSignWidth, g.Span), 0.1f, placed.WidthMetres, " m", "0.0", true, v => SetSize(g, GuideFit.WidthKey, v));
-            _heightSlider = UIUtils.StyledSlider(helper, _content.width, "Height", 1f, MaxSignHeight, 0.1f, placed.PanelMetres, " m", "0.0", true, v => SetSize(g, GuideFit.HeightKey, v));
+            _heightSlider = UIUtils.StyledSlider(helper, _content.width, "Height", GuideFit.LowestHeight(_doc), MaxSignHeight, 0.1f, placed.PanelMetres, " m", "0.0", true, v => SetSize(g, GuideFit.HeightKey, v));
             UIUtils.StyledSlider(helper, _content.width, "Raise", 0f, GuideFit.MaxLift, 0.05f, GuideFit.Lift(Json.Write(_doc)), " m", "0.00", true, v =>
             {
                 if (_building)
@@ -1905,9 +1910,21 @@ namespace GantryTool.UI
             };
             var drop = (UIDropDown)helper.AddDropdown("Facing", labels, sign.Side < 0 ? 0 : 1, index =>
             {
+                if (_building)
+                {
+                    return;
+                }
+
+                // The other way round it's for other traffic, so what it says about the road turns with it.
+                CommitText();
+                GuideHead turned = _shown;
+                turned.Side = index == 0 ? (sbyte)-1 : (sbyte)1;
+                RoadFinder.Refresh(g, turned, _doc);
+                string design = Json.Write(_doc);
                 Change(g, "sign facing", h =>
                 {
-                    h.Side = index == 0 ? (sbyte)-1 : (sbyte)1;
+                    h.Side = turned.Side;
+                    h.Design = design.Length <= GuideData.MaxDesignLength ? design : h.Design;
                     return h;
                 });
                 _rebuild = true;
@@ -2103,11 +2120,13 @@ namespace GantryTool.UI
             string side = align == "start" ? "left" : align == "left" || align == "center" ? align : "right";
             string[] sides = { "left", "center", "right" };
             string[] labels = { "Left", "Centre", "Right" };
-            const float X = 50f, W = 62f;
+            bool full = Json.Has(tab, GuideFit.FullKey);
+            float[] widths = { 42f, 52f, 46f };
+            float x = 32f;
             for (int i = 0; i < sides.Length; i++)
             {
                 string to = sides[i];
-                UIButton b = RowButton(row, X + i * (W + 4f), W, labels[i], "Put the tab on the " + labels[i].ToLowerInvariant() + " of the sign", () =>
+                UIButton b = RowButton(row, x, widths[i], labels[i], (full ? "Put its text on the " : "Put the tab on the ") + labels[i].ToLowerInvariant() + " of the sign", () =>
                 {
                     tab["align"] = to;
                     Commit(g, "sign content");
@@ -2117,6 +2136,19 @@ namespace GantryTool.UI
                 {
                     b.normalBgSprite = "ButtonMenuPressed";
                 }
+
+                x += widths[i] + 4f;
+            }
+
+            UIButton across = RowButton(row, x, 68f, "Full width", "Take the exit number right across the top of the sign", () =>
+            {
+                GuideFit.SetFullTab(tab, !full);
+                Commit(g, "sign content");
+                _rebuild = true;
+            });
+            if (full)
+            {
+                across.normalBgSprite = "ButtonMenuPressed";
             }
 
             float third = (_content.width - 24f) / 3f;

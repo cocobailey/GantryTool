@@ -39,7 +39,7 @@ namespace GantryTool
         public byte Hotkey;                    // HotkeyListener.Choices: the shortcut that opens the tool
         public bool AlwaysShowButton;          // our floating button even when Unified UI has one
         public string LastSeenNotes = "";      // "what's new" release the player has closed
-        public bool CompressGuideSigns = true;  // guide sign pictures in the game's compressed texture format: an eighth of the memory
+        public bool CompressGuideSigns = true;  // guide sign pictures in the game's compressed texture format: about a quarter of the memory
         public List<string> ColourPresets = new List<string>();  // the player's saved colours ("#rrggbb"), newest first
         public const int MaxColourPresets = 12;
 

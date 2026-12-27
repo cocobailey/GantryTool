@@ -80,7 +80,7 @@ namespace GantryTool.UI
             _roadY = Pad + SignZone;
 
             List<ArrangeLane> lanes;
-            float tallest = 1f;
+            float tallest = 1f, strip = 0f;
             lock (GantryManager.Lock)
             {
                 lanes = GuideArrange.Lanes(g.Lanes, _span, side);
@@ -90,11 +90,22 @@ namespace GantryTool.UI
             foreach (GuideHead h in _signs)
             {
                 float along, w, signHeight;
-                if (GuideMeshBuilder.Layout(g, h, out along, out w, out signHeight))
+                if (!GuideMeshBuilder.Layout(g, h, out along, out w, out signHeight))
+                {
+                    continue;
+                }
+
+                if (GuideFit.IsBanner(h.Design))
+                {
+                    strip = Mathf.Max(strip, signHeight + GuideMeshBuilder.BannerGap);
+                }
+                else
                 {
                     tallest = Mathf.Max(tallest, signHeight);
                 }
             }
+
+            tallest += strip;
 
             _facing = GuideArrange.Facing(lanes);
             _scale = Mathf.Min((viewWidth - 2f * Pad) / _span, (SignZone - 6f) / tallest);
@@ -202,6 +213,17 @@ namespace GantryTool.UI
                 }
             }
 
+            // A road name strip stands above the other signs, as it does on the gantry.
+            float under = 0f;
+            foreach (GuideHead s in _signs)
+            {
+                float along, w, h;
+                if (!GuideFit.IsBanner(s.Design) && GuideMeshBuilder.Layout(_gantry, s, out along, out w, out h))
+                {
+                    under = Mathf.Max(under, h + GuideMeshBuilder.BannerGap);
+                }
+            }
+
             _rects.Clear();
             bool shown = false;
             bool fitted = false;
@@ -220,7 +242,7 @@ namespace GantryTool.UI
                 var rect = new SignRect { Id = _signs[i].Id };
                 rect.X0 = _x0 + (GuideArrange.ViewX(along, _span, _side) - w * 0.5f) * _scale;
                 rect.X1 = rect.X0 + w * _scale;
-                rect.Y1 = _roadY - 2f;
+                rect.Y1 = _roadY - 2f - (GuideFit.IsBanner(_signs[i].Design) ? under * _scale : 0f);
                 rect.Y0 = rect.Y1 - h * _scale;
                 _rects.Add(rect);
 

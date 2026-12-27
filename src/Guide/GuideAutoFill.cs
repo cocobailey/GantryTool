@@ -89,6 +89,93 @@ namespace GantryTool.Guide
             return filled > 0;
         }
 
+        /// <summary>
+        /// Puts the exit's half of a two-road sign on the side the exit really is (1 right, -1 left, 0 not known), and turns
+        /// the sign's arrows to match. <paramref name="lanes"/> is how many lanes it's over, 0 if it isn't fitted to any.
+        /// True if that changed it.
+        /// </summary>
+        public static bool PutExitOn(Dictionary<string, object> doc, int side, int lanes = 0)
+        {
+            List<object> rows = Json.Arr(doc, "items");
+            if (side == 0 || rows == null || Json.Str(doc, RoadKey) != RoadBoth)
+            {
+                return false;
+            }
+
+            foreach (object o in rows)
+            {
+                var row = o as Dictionary<string, object>;
+                List<object> parts = Json.Arr(row, "items");
+                if (parts == null || Json.Str(row, "type") != "row")
+                {
+                    continue;
+                }
+
+                int here = parts.FindIndex(p => Json.Str(p as Dictionary<string, object>, RoadKey) == RoadHere);
+                int exit = parts.FindIndex(p => Json.Str(p as Dictionary<string, object>, RoadKey) == RoadExit);
+                if (here < 0 || exit < 0)
+                {
+                    continue;
+                }
+
+                if (exit > here == side > 0)
+                {
+                    return false;
+                }
+
+                parts.Reverse();
+                foreach (object other in rows)
+                {
+                    var arrows = other as Dictionary<string, object>;
+                    List<object> inner = Json.Arr(arrows, "items");
+                    if (arrows != row && inner != null && Json.Str(arrows, "type") == "row" &&
+                        inner.Exists(p => Json.Str(p as Dictionary<string, object>, "type") == "arrow"))
+                    {
+                        // Lanes take their arrows from the left, so ones past the last lane must go before turning the row
+                        // round, or they'd push out the road's own lanes.
+                        bool lanesOnly = inner.TrueForAll(p => Json.Str(p as Dictionary<string, object>, "type") == "arrow");
+                        if (side < 0 && lanes > 0 && lanesOnly && inner.Count > lanes)
+                        {
+                            inner.RemoveRange(lanes, inner.Count - lanes);
+                        }
+
+                        inner.Reverse();
+                    }
+                }
+
+                TurnArrows(doc);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void TurnArrows(Dictionary<string, object> parent)
+        {
+            List<object> items = Json.Arr(parent, "items");
+            if (items == null)
+            {
+                return;
+            }
+
+            foreach (object o in items)
+            {
+                var item = o as Dictionary<string, object>;
+                if (item == null)
+                {
+                    continue;
+                }
+
+                string way = Json.Str(item, "type") == "arrow" ? Json.Str(item, "direction") : null;
+                if (way != null)
+                {
+                    item["direction"] = way.Contains("left") ? way.Replace("left", "right") : way.Replace("right", "left");
+                }
+
+                TurnArrows(item);
+            }
+        }
+
         private static void FillSections(Dictionary<string, object> doc, Dictionary<string, object> parent, List<RoadFacts> here, List<RoadFacts> exit, ref int filled, ref int missing)
         {
             List<object> items = Json.Arr(parent, "items");
@@ -460,6 +547,14 @@ namespace GantryTool.Guide
         /// <summary>The roads the next exit ahead leads to, at most two; empty if there isn't one in reach.</summary>
         public static List<RoadFacts> NextExit(IRoadNetwork net, ushort segment, ushort ahead)
         {
+            int side;
+            return NextExit(net, segment, ahead, out side);
+        }
+
+        /// <summary>Also which side of the road it leaves on: 1 right, -1 left, 0 if there are ways off on both.</summary>
+        public static List<RoadFacts> NextExit(IRoadNetwork net, ushort segment, ushort ahead, out int side)
+        {
+            side = 0;
             var result = new List<RoadFacts>();
             ushort cur = segment, node = ahead;
             float travelled = 0f;
@@ -475,16 +570,23 @@ namespace GantryTool.Guide
                 ushort from = net.OtherNode(cur, node);
                 Vector3 inDir = net.Position(node) - net.Position(from);
                 ushort next = Continuation(net, cur, node, outs, inDir);
+                Vector3 on = net.Position(net.OtherNode(next, node)) - net.Position(node);
+                bool left = false, right = false;
                 foreach (ushort branch in outs)
                 {
                     if (branch != next)
                     {
                         Destinations(net, branch, node, segment, result);
+                        Vector3 off = net.Position(net.OtherNode(branch, node)) - net.Position(node);
+                        float across = off.x * on.z - off.z * on.x;
+                        right |= across > 0f;
+                        left |= across < 0f;
                     }
                 }
 
                 if (result.Count > 0)
                 {
+                    side = right == left ? 0 : right ? 1 : -1;
                     return result;
                 }
 

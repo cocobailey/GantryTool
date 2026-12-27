@@ -66,6 +66,7 @@ namespace GantryTool.Tests
             Run("guide signs: filled in from the road", GuideAutoFillParts);
             Run("guide signs: names over English ones fill in together", GuideNativeNames);
             Run("guide signs: finding the next exit", GuideNextExit);
+            Run("guide signs: arrows for an exit on the left", GuideLeftExitArrows);
             Run("guide signs: default size, matching heights and the player's own size", GuideSizes);
             Run("guide signs: can be drawn on several threads at once", GuideThreads);
             Run("v2 save (overrides without direction) loads", V2Loads);
@@ -1269,6 +1270,13 @@ namespace GantryTool.Tests
             Check(oak != null && oak.Heading == Vector2.zero, "a road going both ways from the ramp has no one direction");
             Check(route != null && GantryTool.Guide.GuideAutoFill.Cardinal(route.Heading) == "NORTH" && route.Number == "12", "the other has its direction and number");
 
+            int exitSide;
+            GantryTool.Guide.RoadWalk.NextExit(net, 1, 2, out exitSide);
+            Check(exitSide == 1, "it leaves on the right: " + exitSide);
+            net.Nodes[5] = new Vector3(-100f, 0f, 700f);
+            GantryTool.Guide.RoadWalk.NextExit(net, 1, 2, out exitSide);
+            Check(exitSide == -1, "it leaves on the left: " + exitSide);
+
             // Nothing leaves it before the road ends, or within reach.
             var plain = new FakeRoads();
             plain.Nodes[1] = new Vector3(0f, 0f, 0f);
@@ -1649,6 +1657,51 @@ namespace GantryTool.Tests
                 string json = GantryTool.Guide.Json.Write(doc);
                 Check(json.Contains("\"47\"") && json.Contains("Oak Street"), sign[1] + ": " + json);
                 Check(GantryTool.Guide.GuideRenderer.Render(doc, 1024, 3f).Pixels.Length > 0, sign[1] + " draws");
+
+                // The exit's half goes to the side the exit is on, and back again leaves the sign as it was.
+                string unsided = GantryTool.Guide.Json.Write(doc);
+                Check(!GantryTool.Guide.GuideAutoFill.PutExitOn(doc, 0), sign[1] + ": side not known, left alone");
+                GantryTool.Guide.GuideAutoFill.PutExitOn(doc, 1);
+                string onRight = GantryTool.Guide.Json.Write(doc);
+                Check(onRight.IndexOf("Oak Street", StringComparison.Ordinal) > onRight.IndexOf("\"47\"", StringComparison.Ordinal), sign[1] + ": after the road itself");
+                Check(!onRight.Contains("turn-left") && !onRight.Contains("split-left"), sign[1] + ": arrows point right");
+                Check(!GantryTool.Guide.GuideAutoFill.PutExitOn(doc, 1), sign[1] + ": already there, left alone");
+                Check(GantryTool.Guide.GuideAutoFill.PutExitOn(doc, -1), sign[1] + ": to the left");
+                string onLeft = GantryTool.Guide.Json.Write(doc);
+                Check(onLeft.IndexOf("Oak Street", StringComparison.Ordinal) < onLeft.IndexOf("\"47\"", StringComparison.Ordinal), sign[1] + ": before the road itself");
+                Check(!onLeft.Contains("turn-right") && !onLeft.Contains("split-right"), sign[1] + ": arrows point left");
+                GantryTool.Guide.GuideAutoFill.PutExitOn(doc, 1);
+                Check(unsided == onLeft || unsided == GantryTool.Guide.Json.Write(doc), sign[1] + ": nothing lost on the way");
+            }
+        }
+
+        private static void GuideLeftExitArrows()
+        {
+            // However many lanes there are, a left exit's sign keeps a lane going straight on, at the right-hand end.
+            foreach (int count in new[] { 2, 3, 4, 5, 6 })
+            {
+                var lanes = new List<GantryTool.Detect.GantryLane>();
+                for (int i = 0; i < count; i++)
+                {
+                    lanes.Add(new GantryTool.Detect.GantryLane { Offset = 2.5f + i * 3.75f, Width = 3.75f, TravelSign = 1 });
+                }
+
+                Dictionary<string, object> doc = GantryTool.Guide.GuideAssets.Template("ca", "combined-bc");
+                Check(GantryTool.Guide.GuideAutoFill.PutExitOn(doc, -1, count), count + " lanes: turned round");
+                var head = new GuideHead { Id = 1, Side = -1, Scale = 1f, FitFirst = 1, FitLast = (byte)count, LaneArrows = true, Design = GantryTool.Guide.Json.Write(doc) };
+                var placed = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(GantryTool.Guide.GuideFit.Arrange(new List<GuideHead> { head }, lanes)[1].Design);
+                string row = null;
+                foreach (object o in GantryTool.Guide.Json.Arr(placed, "items"))
+                {
+                    var item = (Dictionary<string, object>)o;
+                    if (GantryTool.Guide.Json.Str(item, "type") == "laneArrows")
+                    {
+                        row = string.Join(" ", GantryTool.Guide.Json.Arr(item, "items").ConvertAll(a => GantryTool.Guide.Json.Str((Dictionary<string, object>)a, "direction")).ToArray());
+                    }
+                }
+
+                Check(row != null && row.Split(' ').Length == count && row.EndsWith("up", StringComparison.Ordinal) && !row.Contains("right"), count + " lanes: " + row);
+                Console.WriteLine("       left exit, " + count + " lanes: " + row);
             }
         }
 
@@ -2678,10 +2731,32 @@ namespace GantryTool.Tests
                 Dictionary<byte, GantryTool.Guide.GuidePlacement> both = GantryTool.Guide.GuideFit.Arrange(new List<GuideHead> { strip, sign }, lanes);
                 Check(both[1].WidthMetres > 12f, theme + ": across all the lanes: " + both[1].WidthMetres);
                 Check(both[1].PanelMetres < 1.2f, theme + ": a strip: " + both[1].PanelMetres);
+                Check(both[1].PanelMetres > GantryTool.Guide.GuideFit.LowestHeight(banner), theme + ": its height is on the slider: " + both[1].PanelMetres);
+                banner[GantryTool.Guide.GuideFit.HeightKey] = (double)GantryTool.Guide.GuideFit.LowestHeight(banner);
+                strip.Design = GantryTool.Guide.Json.Write(banner);
+                float lowest = GantryTool.Guide.GuideFit.Arrange(new List<GuideHead> { strip }, lanes)[1].PanelMetres;
+                Check(Math.Abs(lowest - GantryTool.Guide.GuideFit.LowestHeight(banner)) < 0.05f, theme + ": and goes down as far as the slider does: " + lowest);
                 Check(Math.Abs(both[2].PanelMetres - alone[2].PanelMetres) < 0.01f, theme + ": the other signs stay the same size");
             }
 
             Check(!GantryTool.Guide.GuideFit.IsBanner(GantryTool.Guide.Json.Write(GantryTool.Guide.GuideAssets.Template("us", "pull-through"))), "other signs aren't");
+
+            // One strip on each side of a two-way road; only one over a one-way road.
+            var signs = new List<GuideHead>();
+            string name = GantryTool.Guide.Json.Write(GantryTool.Guide.GuideFit.NewBanner("us"));
+            Check(GantryTool.Guide.GuideFit.BannerSide(lanes, signs, 1) == -1, "one-way: the side with lanes");
+            signs.Add(new GuideHead { Id = 1, Side = -1, Design = name });
+            Check(GantryTool.Guide.GuideFit.BannerSide(lanes, signs, -1) == 0, "one-way: just the one");
+            lanes.Add(new GantryTool.Detect.GantryLane { Offset = 20f, Width = 3.75f, TravelSign = -1 });
+            Check(GantryTool.Guide.GuideFit.BannerSide(lanes, signs, -1) == 1, "two-way: then the other side");
+            signs.Add(new GuideHead { Id = 2, Side = 1, Design = name });
+            Check(GantryTool.Guide.GuideFit.BannerSide(lanes, signs, -1) == 0, "two-way: then no more");
+
+            // Compressed pictures are stretched to power-of-two sizes; strips aren't compressed.
+            Check(!GantryTool.Render.GuideCache.CanCompress(2048, 108) && !GantryTool.Render.GuideCache.CanCompress(1198, 129) && GantryTool.Render.GuideCache.CanCompress(1198, 405), "strips stay uncompressed");
+            var px = new[] { new Color32(0, 0, 0, 255), new Color32(200, 0, 0, 255), new Color32(0, 0, 0, 255), new Color32(200, 0, 0, 255), new Color32(0, 0, 0, 255), new Color32(200, 0, 0, 255) };
+            Color32[] big = GantryTool.Render.GuideCache.Stretch(px, 2, 3, 4, 4);
+            Check(big.Length == 16 && big[0].r == 0 && big[3].r == 200 && big[12].r == 0 && big[15].r == 200 && big[1].r == 50 && big[2].r == 150, "stretched evenly, corner to corner");
         }
 
         private static void GuideAdvance()
@@ -2801,6 +2876,71 @@ namespace GantryTool.Tests
 
             GantryTool.Guide.GuideFit.SetLeftPlate(tab, false);
             Check(!GantryTool.Guide.GuideFit.HasLeftPlate(tab) && GantryTool.Guide.Json.Arr(tab, "items").Count == 1, "taken off again");
+
+            // Right across the sign, as in Washington State.
+            GantryTool.Guide.GuideFit.SetFullTab(tab, true);
+            doc = (Dictionary<string, object>)GantryTool.Guide.Json.Parse(GantryTool.Guide.Json.Write(doc));
+            tab = GantryTool.Guide.GuideFit.TabOf(doc, "0");
+            var textX = new List<float>();
+            foreach (string at in new[] { "left", "center", "right" })
+            {
+                tab["align"] = at;
+                GantryTool.Guide.GuideSign full = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+                Check(full.Tabs.Count == 1 && full.Tabs[0].X == 0f && Math.Abs(full.Tabs[0].Width - full.Width) < 0.01f && full.SquareLeft && full.SquareRight, "full width, text " + at);
+                Check(Math.Abs(full.Width - right.Width) < 0.01f && Math.Abs(full.Height - right.Height) < 0.01f, "and the sign stays the same size");
+                float x = -1f;
+                foreach (GantryTool.Guide.GuidePart p in full.Parts)
+                {
+                    x = p.Path == "0/0" ? p.X : x;
+                }
+
+                textX.Add(x);
+                // Down the left edge the outline never breaks: the tab's line runs into the sign's.
+                float ppu = full.PixelWidth / full.Width;
+                int column = (int)(3f * ppu);
+                int gaps = 0;
+                for (int y = full.PixelHeight / 6; y < full.PixelHeight * 5 / 6; y++)
+                {
+                    gaps += full.Pixels[y * full.PixelWidth + column].r < 128 ? 1 : 0;
+                }
+
+                Check(gaps == 0, "one outline round the whole sign (" + gaps + " gaps)");
+            }
+
+            Check(textX[0] >= 0f && textX[0] < textX[1] - 5f && textX[1] < textX[2] - 5f, "its text goes left, centre and right");
+            GantryTool.Guide.GuideFit.SetFullTab(tab, false);
+            GantryTool.Guide.GuideSign back = GantryTool.Guide.GuideRenderer.Render(doc, 512, 4f);
+            Check(back.Tabs[0].Width < back.Width && back.Tabs[0].X > 1f, "and back to a tab on the right");
+
+            GantryTool.Guide.GuideSign wa = GantryTool.Guide.GuideRenderer.Render(GantryTool.Guide.GuideAssets.Template("us", "exit-washington"), 512, 4f);
+            Check(Math.Abs(wa.Tabs[0].Width - wa.Width) < 0.01f, "the ready-made one has it too");
+
+            // Washington's route marker: its own shape, and a number that fits however long it is.
+            Check(GantryTool.Guide.GuideAssets.Image("us", "wa_route") != null, "the Washington route marker is there");
+            foreach (string number in new[] { "", "5", "20", "512", "5120" })
+            {
+                var item = new Dictionary<string, object> { { "type", "shield" }, { "network", "WA" }, { "number", number }, { "height", 36.0 } };
+                var sign = new Dictionary<string, object> { { "theme", "us" }, { "scheme", "green" }, { "items", new List<object> { item } } };
+                GantryTool.Guide.GuideSign s = GantryTool.Guide.GuideRenderer.Render(sign, 512, 4f);
+                GantryTool.Guide.GuidePart part = s.Parts.Find(p => p.Type == "shield");
+                Check(Math.Abs(part.W - 36f * 0.921f) < 0.1f && Math.Abs(part.H - 36f) < 0.1f, "marker keeps its shape with number " + number);
+                float ppu = s.PixelWidth / s.Width;
+                int dark = 0, outside = 0;
+                for (int y = 0; y < s.PixelHeight; y++)
+                {
+                    for (int x = 0; x < s.PixelWidth; x++)
+                    {
+                        Color32 p = s.Pixels[y * s.PixelWidth + x];
+                        if (p.a > 200 && p.r < 40 && p.g < 40 && p.b < 40)
+                        {
+                            dark++;
+                            outside += x < (part.X + 1f) * ppu || x > (part.X + part.W - 1f) * ppu || y < part.Y * ppu || y > (part.Y + part.H) * ppu ? 1 : 0;
+                        }
+                    }
+                }
+
+                Check((dark > 100) == (number.Length > 0) && outside == 0, "its number is inside it: " + number);
+            }
         }
 
         private static void GuideAsianLetters()

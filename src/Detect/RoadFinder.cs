@@ -85,8 +85,20 @@ namespace GantryTool.Detect
                 return GuideAutoFill.Fill(design, Find(g, sign, which));
             }
 
-            int missing;
-            bool filled = GuideAutoFill.FillSections(design, Find(g, sign, GuideAutoFill.RoadHere), Find(g, sign, GuideAutoFill.RoadExit), out missing);
+            int missing, side;
+            List<RoadFacts> exit = Find(g, sign, GuideAutoFill.RoadExit, false, out side);
+            bool filled = GuideAutoFill.FillSections(design, Find(g, sign, GuideAutoFill.RoadHere), exit, out missing);
+            if (filled)
+            {
+                int lanes;
+                lock (GantryManager.Lock)
+                {
+                    lanes = GuideFit.LaneCount(sign, g.Lanes);
+                }
+
+                GuideAutoFill.PutExitOn(design, side, lanes);
+            }
+
             partly = filled && missing > 0;
             return filled;
         }
@@ -201,6 +213,13 @@ namespace GantryTool.Detect
 
         private static List<RoadFacts> Find(Gantry g, GuideHead sign, string which, bool quiet = false)
         {
+            int side;
+            return Find(g, sign, which, quiet, out side);
+        }
+
+        private static List<RoadFacts> Find(Gantry g, GuideHead sign, string which, bool quiet, out int exitSide)
+        {
+            exitSide = 0;
             if (which == null)
             {
                 return null;
@@ -228,7 +247,7 @@ namespace GantryTool.Detect
                 NetSegment seg = Singleton<NetManager>.instance.m_segments.m_buffer[lane.Segment];
                 Vector3 a = net.Position(seg.m_startNode), b = net.Position(seg.m_endNode);
                 ushort ahead = Vector2.Dot(new Vector2(b.x - a.x, b.z - a.z), heading) >= 0f ? seg.m_endNode : seg.m_startNode;
-                found = RoadWalk.NextExit(net, lane.Segment, ahead);
+                found = RoadWalk.NextExit(net, lane.Segment, ahead, out exitSide);
             }
             else
             {

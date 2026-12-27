@@ -124,7 +124,7 @@ catalogues. Each city keeps the country it was started with; the options set the
 - **Message signs**: up to 5 messages that change on their own, always, only in heavy traffic, or only while the speed
   limits on the same gantry are lowered.
 - **Pictures on top**: up to four over the whole sign, such as graffiti or wear, each moved, sized and faded.
-- **Exit tabs** go on the left, centre or right; **+ LEFT plate** adds the yellow plate of a left exit.
+- **Exit tabs** go on the left, centre or right, or across the whole top with **Full width**; **+ LEFT plate** adds the yellow plate of a left exit.
 - **Raise**, on the Placement page, lifts a sign clear of the signals under it.
 - **Your own pictures**: PNG or JPG, on part of a sign or covering it all. They're saved with the city.
 - **Copy and reuse**: Ctrl+C / Ctrl+V, copy to the other side, copy along a road, add an advance sign on the

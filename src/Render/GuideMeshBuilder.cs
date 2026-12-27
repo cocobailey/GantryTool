@@ -42,6 +42,8 @@ namespace GantryTool.Render
             public GuideSign Sign;
             public Color32[] Pixels;
             public Color32[] Glow;
+            public int Width, Height;   // of Pixels and Glow
+            public bool Compress;
             public Exception Error;
             public long Milliseconds;
         }
@@ -130,6 +132,17 @@ namespace GantryTool.Render
                     done.Sign = GuideRenderer.Render(doc, MaxPixels, PixelsPerUnit);
                     done.Pixels = Upright(done.Sign);
                     done.Glow = LedGlow(doc, done.Sign, done.Pixels);
+                    done.Width = done.Sign.PixelWidth;
+                    done.Height = done.Sign.PixelHeight;
+                    done.Compress = Settings.Current.CompressGuideSigns && CanCompress(done.Width, done.Height);
+                    if (done.Compress)
+                    {
+                        int w = PowerOfTwo(done.Width), h = PowerOfTwo(done.Height);
+                        done.Pixels = Stretch(done.Pixels, done.Width, done.Height, w, h);
+                        done.Glow = done.Glow != null ? Stretch(done.Glow, done.Width, done.Height, w, h) : null;
+                        done.Width = w;
+                        done.Height = h;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -181,7 +194,7 @@ namespace GantryTool.Render
                 else
                 {
                     var watch = Stopwatch.StartNew();
-                    e = Bake(d.Sign, d.Pixels, d.Glow);
+                    e = Bake(d);
                     Log.Debug("Baked guide sign: " + d.Sign.PixelWidth + " x " + d.Sign.PixelHeight + " px, drawn in " + d.Milliseconds + " ms, uploaded in " + watch.ElapsedMilliseconds + " ms");
                 }
 
@@ -228,11 +241,11 @@ namespace GantryTool.Render
         private static int _reportedCount = -1;
         private static long _slowestDraw;
 
-        private static GuideCacheEntry Bake(GuideSign sign, Color32[] pixels, Color32[] glow)
+        private static GuideCacheEntry Bake(Drawn d)
         {
-            bool compress = Settings.Current.CompressGuideSigns;
-            Texture2D tex = ToTexture(pixels, sign.PixelWidth, sign.PixelHeight, compress);
-            Texture2D lit = glow != null ? ToTexture(glow, sign.PixelWidth, sign.PixelHeight, compress) : null;
+            GuideSign sign = d.Sign;
+            Texture2D tex = ToTexture(d.Pixels, d.Width, d.Height, d.Compress);
+            Texture2D lit = d.Glow != null ? ToTexture(d.Glow, d.Width, d.Height, d.Compress) : null;
             return new GuideCacheEntry
             {
                 Width = sign.Width,
@@ -433,6 +446,61 @@ namespace GantryTool.Render
             return px;
         }
 
+        private static int PowerOfTwo(int atLeast)
+        {
+            int size = 4;
+            while (size < atLeast)
+            {
+                size *= 2;
+            }
+
+            return size;
+        }
+
+        /// <summary>
+        /// Long thin strips stay uncompressed: compressed, their smaller copies came out wrong on some computers, with the
+        /// words shrunk into a corner from a distance. They're small anyway.
+        /// </summary>
+        public static bool CanCompress(int w, int h)
+        {
+            return w < h * 6 && h < w * 6;
+        }
+
+        /// <summary>
+        /// A picture stretched to another size, smoothly. Compressed textures need power-of-two sizes for their smaller
+        /// copies to come out right; the sign's mesh squeezes the picture back into shape.
+        /// </summary>
+        public static Color32[] Stretch(Color32[] px, int w, int h, int newW, int newH)
+        {
+            if (w == newW && h == newH)
+            {
+                return px;
+            }
+
+            var result = new Color32[newW * newH];
+            for (int y = 0; y < newH; y++)
+            {
+                float fy = Mathf.Clamp((y + 0.5f) * h / newH - 0.5f, 0f, h - 1);
+                int y0 = (int)fy, y1 = Mathf.Min(y0 + 1, h - 1);
+                float ty = fy - y0;
+                for (int x = 0; x < newW; x++)
+                {
+                    float fx = Mathf.Clamp((x + 0.5f) * w / newW - 0.5f, 0f, w - 1);
+                    int x0 = (int)fx, x1 = Mathf.Min(x0 + 1, w - 1);
+                    float tx = fx - x0;
+                    Color32 a = px[y0 * w + x0], b = px[y0 * w + x1], c = px[y1 * w + x0], d = px[y1 * w + x1];
+                    float wa = (1f - tx) * (1f - ty), wb = tx * (1f - ty), wc = (1f - tx) * ty, wd = tx * ty;
+                    result[y * newW + x] = new Color32(
+                        (byte)(a.r * wa + b.r * wb + c.r * wc + d.r * wd + 0.5f),
+                        (byte)(a.g * wa + b.g * wb + c.g * wc + d.g * wd + 0.5f),
+                        (byte)(a.b * wa + b.b * wb + c.b * wc + d.b * wd + 0.5f),
+                        255);
+                }
+            }
+
+            return result;
+        }
+
         /// <summary>
         /// The sign's picture as a texture. Compressed, it's DXT1 like the game's own textures: half a byte a pixel instead
         /// of four (signs are opaque, so no alpha is needed); text edges get a touch softer.
@@ -575,7 +643,7 @@ namespace GantryTool.Render
         /// True if any sign facing this way would sit over a signal, along the beam. Signs facing one way stay in line,
         /// so if one has to stand on top of the truss, they all do.
         /// </summary>
-        private const float BannerGap = 0.08f;
+        public const float BannerGap = 0.08f;   // between a road name strip and the signs under it
 
         /// <summary>
         /// Also gives the lowest a sign standing on top may come down to: the top of the truss, or the top of any signal it's

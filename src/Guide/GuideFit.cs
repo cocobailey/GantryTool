@@ -448,6 +448,25 @@ namespace GantryTool.Guide
             return Json.Str(top, "type") == "tab" ? top : null;
         }
 
+        /// <summary>On a tab: it goes right across the sign, inside the same outline, as Washington State has its exit numbers.</summary>
+        public const string FullKey = "full";
+
+        /// <summary>Makes a tab as wide as its sign, or just as wide as what's on it again.</summary>
+        public static void SetFullTab(Dictionary<string, object> tab, bool on)
+        {
+            bool plate = HasLeftPlate(tab);
+            if (on)
+            {
+                tab[FullKey] = true;
+            }
+            else
+            {
+                tab.Remove(FullKey);
+            }
+
+            tab["align"] = plate ? "left" : on ? "center" : "right";
+        }
+
         private const string LeftPlateKey = "leftPlate";
 
         public static bool HasLeftPlate(Dictionary<string, object> tab)
@@ -601,9 +620,34 @@ namespace GantryTool.Guide
                 : 0f;
         }
 
+        /// <summary>The lowest a player can make a sign, metres. Strips and small plates start out lower than other signs may go.</summary>
+        public static float LowestHeight(Dictionary<string, object> doc)
+        {
+            return Json.Has(doc, CompactKey) ? 0.3f : 1f;
+        }
+
         public static bool IsBanner(string design)
         {
             return design != null && design.IndexOf("\"" + BannerKey + "\"", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>
+        /// The side of a gantry the next road name strip goes on: the preferred one, or the other if that has a strip
+        /// already or no lanes. 0 when there's nowhere left for one.
+        /// </summary>
+        public static sbyte BannerSide(List<GantryLane> lanes, List<GuideHead> signs, sbyte preferred)
+        {
+            var other = (sbyte)-preferred;
+            bool laneless = FaceLanes(lanes, preferred).Count == 0 && FaceLanes(lanes, other).Count == 0;
+            foreach (sbyte side in new[] { preferred, other })
+            {
+                if ((laneless || FaceLanes(lanes, side).Count > 0) && !signs.Exists(s => s.Side == side && IsBanner(s.Design)))
+                {
+                    return side;
+                }
+            }
+
+            return 0;
         }
 
         /// <summary>A strip with a road's name on it, to go over every lane on a side of a gantry, above the signs there.</summary>

@@ -26,6 +26,8 @@ namespace GantryTool.UI
         private UIPanel _content;
         private int _gantryId;
         private bool _building;
+        private readonly List<int> _listed = new List<int>();   // the guide signs and extra signals there were when this was built
+        private readonly List<int> _present = new List<int>();
         private UILabel _reach;
         private float _nextReach;
         private readonly List<uint> _reachLanes = new List<uint>();
@@ -94,7 +96,20 @@ namespace GantryTool.UI
         private void Tick()
         {
             UIUtils.KeepTooltipHidden(this);
-            if (!isVisible || _reach == null || Time.realtimeSinceStartup < _nextReach)
+            if (!isVisible)
+            {
+                return;
+            }
+
+            // The sign and signal editors can delete one while this is open behind them.
+            Gantry shown = GantryManager.Find(_gantryId);
+            if (shown != null && SignsChanged(shown))
+            {
+                Rebuild();
+                return;
+            }
+
+            if (_reach == null || Time.realtimeSinceStartup < _nextReach)
             {
                 return;
             }
@@ -104,6 +119,43 @@ namespace GantryTool.UI
             if (g != null)
             {
                 _reach.text = GantryTool.Detect.SpeedZones.Describe(g, _reachLanes);
+            }
+        }
+
+        private bool SignsChanged(Gantry g)
+        {
+            ListSigns(g, _present);
+            if (_present.Count != _listed.Count)
+            {
+                return true;
+            }
+
+            for (int i = 0; i < _listed.Count; i++)
+            {
+                if (_present[i] != _listed[i])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Head numbers of the gantry's guide signs and extra signals.</summary>
+        private static void ListSigns(Gantry g, List<int> into)
+        {
+            into.Clear();
+            lock (GantryManager.Lock)
+            {
+                for (int i = 0; i < g.GuideSigns.Count; i++)
+                {
+                    into.Add(HeadRef.OfGuide(g.GuideSigns[i].Id));
+                }
+
+                for (int i = 0; i < g.ExtraHeads.Count; i++)
+                {
+                    into.Add(HeadRef.Of(g.ExtraHeads[i].Id));
+                }
             }
         }
 
@@ -120,6 +172,7 @@ namespace GantryTool.UI
                 UIUtils.ClearTooltips(_content);
                 _building = true;
                 _gantryId = g.Id;
+                ListSigns(g, _listed);
                 _reach = null;
                 _reachLanes.Clear();
                 _title.text = "Gantry #" + g.Id;
@@ -434,11 +487,9 @@ namespace GantryTool.UI
                 return;
             }
 
-            bool hasBanner = false;
             foreach (GuideHead sign in signs)
             {
                 GuideHead h = sign;
-                hasBanner |= GantryTool.Guide.GuideFit.IsBanner(h.Design);
                 Dictionary<string, object> doc = null;
                 try
                 {
@@ -496,7 +547,7 @@ namespace GantryTool.UI
                 row.components[row.components.Count - 1].width = w;
             }
 
-            if (!hasBanner)
+            if (GantryTool.Guide.GuideFit.BannerSide(g.Lanes, signs, 1) != 0)
             {
                 var row = _content.AddUIComponent<UIPanel>();
                 row.size = new Vector2(_content.width, 34f);
@@ -524,6 +575,12 @@ namespace GantryTool.UI
             int lanes;
             lock (GantryManager.Lock)
             {
+                facing = GantryTool.Guide.GuideFit.BannerSide(g.Lanes, g.GuideSigns, facing);
+                if (facing == 0)
+                {
+                    return;
+                }
+
                 lanes = Mathf.Min(GantryTool.Guide.GuideFit.FaceLanes(g.Lanes, facing).Count, 255);
             }
 

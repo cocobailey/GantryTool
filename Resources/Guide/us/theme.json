@@ -146,6 +146,19 @@
       "wideFont": "RG2014C",
       "wide": 1.25,
       "default": "2"
+    },
+    "WA": {
+      "label": "Washington route",
+      "shape": "img",
+      "img": "shields/wa_route.svg",
+      "aspect": 0.921,
+      "fg": "#000000",
+      "num": 0.444,
+      "top": 0.215,
+      "nums": [0.556, 0.444, 0.333],
+      "tops": [0.163, 0.215, 0.278],
+      "font": "RG2014C",
+      "default": "520"
     }
   },
   "arrow": "M32 0 H68 V88 H100 L50 150 L0 88 H32 Z",

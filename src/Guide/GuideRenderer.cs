@@ -910,7 +910,19 @@ namespace GantryTool.Guide
             string shape = Json.Str(def, "shape") ?? (Json.Has(def, "img") ? "img" : "rect");
             float wide = number.Length >= 3 ? Json.Num(def, "wide", 1f) : 1f;
             string family = (wide > 1f ? Json.Str(def, "wideFont") : null) ?? Json.Str(def, "font") ?? ctx.Font;
-            float nh = h * Json.Num(def, "num", 0.6f) * (wide > 1f && shape == "img" ? 0.9f : 1f);
+            float nh = h * Json.Num(def, "num", 0.6f) * (wide > 1f && shape == "img" ? 0.9f : 1f), top = Json.Num(def, "top", 0.3f);
+
+            // Some shields have a size and place for each length of number: one digit, two, three. A longer one shrinks to fit.
+            List<object> sizes = Json.Arr(def, "nums"), tops = Json.Arr(def, "tops");
+            if (sizes != null && tops != null && sizes.Count > 0 && tops.Count == sizes.Count)
+            {
+                int digits = Mathf.Clamp(number.Length, 1, sizes.Count) - 1;
+                float fit = Mathf.Min(1f, sizes.Count / (float)Mathf.Max(1, number.Length));
+                float full = Convert.ToSingle(sizes[digits], CultureInfo.InvariantCulture);
+                nh = h * full * fit;
+                top = Convert.ToSingle(tops[digits], CultureInfo.InvariantCulture) + full * (1f - fit) * 0.5f;
+            }
+
             Color32 fg = ParseColour(Json.Str(def, "fg"), shape == "plain" ? ctx.Fg : new Color32(0, 0, 0, 255));
             TextNode num = BuildText(t, prefix + number, nh, family, fg, 0f);
             var node = new ShieldNode
@@ -933,7 +945,7 @@ namespace GantryTool.Guide
             else
             {
                 node.W = h * Json.Num(def, "aspect", 1f) * wide;
-                node.NumberTop = h * Json.Num(def, "top", 0.3f);
+                node.NumberTop = h * top;
                 if (shape == "img")
                 {
                     string img = Json.Str(def, "img", "");
@@ -1340,6 +1352,7 @@ namespace GantryTool.Guide
             public StackNode Row;
             public Color32 Bg, Fg;
             public float W, H, Pad, Inner;
+            public float Shift;   // how far along a full-width tab its text starts
         }
 
         /// <summary>
@@ -1380,12 +1393,17 @@ namespace GantryTool.Guide
             var centre = new List<TabLayout>();
             var right = new List<TabLayout>();
             Dictionary<string, object> exitTab = Json.Obj(t.Def, "exitTab");
+            bool fullTab = false;   // the one tab goes right across the sign
+            int tabCount = 0;
             foreach (Dictionary<string, object> i in items)
             {
                 if (Json.Str(i, "type") != "tab")
                 {
                     continue;
                 }
+
+                tabCount++;
+                fullTab = tabCount == 1 && Json.Has(i, GuideFit.FullKey);
 
                 TabLayout tab = BuildTab(t, i, ctx, Json.Str(exitTab, "font") ?? ctx.Font, bg, fg, border);
                 Track(i, tab.Row);
@@ -1508,15 +1526,29 @@ namespace GantryTool.Guide
             int pw = Mathf.Max(1, Mathf.CeilToInt(width * ppu)), ph = Mathf.Max(1, Mathf.CeilToInt(height * ppu));
             var canvas = new SignCanvas(pw, ph);
 
+            TabLayout joined = null;   // a full-width tab in the sign's own colours: one outline round both, with a line across
+            if (fullTab)
+            {
+                TabLayout tab = left.Count > 0 ? left[0] : centre.Count > 0 ? centre[0] : right[0];
+                tab.Shift = (width - tab.W) * (left.Count > 0 ? 0f : centre.Count > 0 ? 0.5f : 1f);
+                tab.W = width;
+                joined = Same(tab.Fg, fg) && Same(tab.Bg, bg) ? tab : null;
+            }
+
             // Panel: background, the legend border inside it, then the content.
             float r = radius, ir = Mathf.Max(0f, radius - border), iir = Mathf.Max(0f, ir - border);
-            float rTL = left.Count > 0 ? 0f : 1f, rTR = right.Count > 0 ? 0f : 1f;
+            float rTL = fullTab || left.Count > 0 ? 0f : 1f, rTR = fullTab || right.Count > 0 ? 0f : 1f;
             float y0 = tabsH, y1 = height;
-            canvas.FillRoundRect(0f, y0 * ppu, width * ppu, y1 * ppu, r * rTL * ppu, r * rTR * ppu, r * ppu, r * ppu, bg);
-            canvas.FillRoundRect(border * ppu, (y0 + border) * ppu, (width - border) * ppu, (y1 - border) * ppu,
-                ir * rTL * ppu, ir * rTR * ppu, ir * ppu, ir * ppu, fg);
-            canvas.FillRoundRect(2f * border * ppu, (y0 + 2f * border) * ppu, (width - 2f * border) * ppu, (y1 - 2f * border) * ppu,
-                iir * rTL * ppu, iir * rTR * ppu, iir * ppu, iir * ppu, bg);
+            float top0 = joined != null ? 0f : y0, tl = joined != null ? 1f : rTL, tr = joined != null ? 1f : rTR;
+            canvas.FillRoundRect(0f, top0 * ppu, width * ppu, y1 * ppu, r * tl * ppu, r * tr * ppu, r * ppu, r * ppu, bg);
+            canvas.FillRoundRect(border * ppu, (top0 + border) * ppu, (width - border) * ppu, (y1 - border) * ppu,
+                ir * tl * ppu, ir * tr * ppu, ir * ppu, ir * ppu, fg);
+            canvas.FillRoundRect(2f * border * ppu, (top0 + 2f * border) * ppu, (width - 2f * border) * ppu, (y1 - 2f * border) * ppu,
+                iir * tl * ppu, iir * tr * ppu, iir * ppu, iir * ppu, bg);
+            if (joined != null)
+            {
+                canvas.FillRoundRect(1.5f * border * ppu, (y0 + border) * ppu, (width - 1.5f * border) * ppu, (y0 + 2f * border) * ppu, 0f, 0f, 0f, 0f, fg);
+            }
 
             // A picture covering the whole sign, keeping its shape, over the background and under anything added on top.
             GuideImage cover = GuidePictures.Image(Json.Str(doc, GuidePictures.PartKey));
@@ -1587,7 +1619,7 @@ namespace GantryTool.Guide
             float lx = 0f;
             foreach (TabLayout tab in left)
             {
-                DrawTab(canvas, tab, lx, tabsH, radius, border, ppu);
+                DrawTab(canvas, tab, lx, tabsH, radius, border, ppu, joined != null);
                 tabShapes.Add(new GuideTab { X = lx, Width = tab.W, Height = tab.H });
                 lx += tab.W;
             }
@@ -1601,7 +1633,7 @@ namespace GantryTool.Guide
             float cx = (width - cw) * 0.5f;
             foreach (TabLayout tab in centre)
             {
-                DrawTab(canvas, tab, cx, tabsH, radius, border, ppu);
+                DrawTab(canvas, tab, cx, tabsH, radius, border, ppu, joined != null);
                 tabShapes.Add(new GuideTab { X = cx, Width = tab.W, Height = tab.H });
                 cx += tab.W;
             }
@@ -1610,7 +1642,7 @@ namespace GantryTool.Guide
             for (int k = right.Count - 1; k >= 0; k--)
             {
                 rx -= right[k].W;
-                DrawTab(canvas, right[k], rx, tabsH, radius, border, ppu);
+                DrawTab(canvas, right[k], rx, tabsH, radius, border, ppu, joined != null);
                 tabShapes.Add(new GuideTab { X = rx, Width = right[k].W, Height = right[k].H });
             }
 
@@ -1625,8 +1657,8 @@ namespace GantryTool.Guide
                 Height = height,
                 TabHeight = tabsH,
                 Radius = Mathf.Max(0f, radius),
-                SquareLeft = left.Count > 0,
-                SquareRight = right.Count > 0,
+                SquareLeft = fullTab || left.Count > 0,
+                SquareRight = fullTab || right.Count > 0,
                 Tabs = tabShapes,
                 Parts = CollectParts(doc)
             };
@@ -1797,13 +1829,22 @@ namespace GantryTool.Guide
             return new TabLayout { Row = stack, Bg = bg, Fg = fg, Pad = padX, Inner = padY, W = stack.W + 2f * padX + 4f * border, H = stack.H + 2f * padY + 2f * border };
         }
 
-        private static void DrawTab(SignCanvas c, TabLayout tab, float x, float tabsH, float radius, float border, float ppu)
+        private static bool Same(Color32 a, Color32 b)
+        {
+            return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+        }
+
+        private static void DrawTab(SignCanvas c, TabLayout tab, float x, float tabsH, float radius, float border, float ppu, bool textOnly)
         {
             float y = tabsH - tab.H, ir = Mathf.Max(0f, radius - border), iir = Mathf.Max(0f, ir - border);
-            c.FillRoundRect(x * ppu, y * ppu, (x + tab.W) * ppu, tabsH * ppu, radius * ppu, radius * ppu, 0f, 0f, tab.Bg);
-            c.FillRoundRect((x + border) * ppu, (y + border) * ppu, (x + tab.W - border) * ppu, tabsH * ppu, ir * ppu, ir * ppu, 0f, 0f, tab.Fg);
-            c.FillRoundRect((x + 2f * border) * ppu, (y + 2f * border) * ppu, (x + tab.W - 2f * border) * ppu, tabsH * ppu, iir * ppu, iir * ppu, 0f, 0f, tab.Bg);
-            tab.Row.Arrange(x + 2f * border + tab.Pad, y + 2f * border + tab.Inner, tab.Row.W, tab.Row.H);
+            if (!textOnly)
+            {
+                c.FillRoundRect(x * ppu, y * ppu, (x + tab.W) * ppu, tabsH * ppu, radius * ppu, radius * ppu, 0f, 0f, tab.Bg);
+                c.FillRoundRect((x + border) * ppu, (y + border) * ppu, (x + tab.W - border) * ppu, tabsH * ppu, ir * ppu, ir * ppu, 0f, 0f, tab.Fg);
+                c.FillRoundRect((x + 2f * border) * ppu, (y + 2f * border) * ppu, (x + tab.W - 2f * border) * ppu, tabsH * ppu, iir * ppu, iir * ppu, 0f, 0f, tab.Bg);
+            }
+
+            tab.Row.Arrange(x + tab.Shift + 2f * border + tab.Pad, y + 2f * border + tab.Inner, tab.Row.W, tab.Row.H);
             tab.Row.Draw(c, ppu);
         }
     }
