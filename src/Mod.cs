@@ -10,7 +10,7 @@ namespace GantryTool
 {
     public sealed class Mod : IUserMod
     {
-        public const string Version = "2.1.0";
+        public const string Version = "2.1.1";
 
         public string Name => "Gantry and Signs Tool";
 
@@ -179,7 +179,7 @@ namespace GantryTool
                         GantryMaterials.SetGuideGlow(s.GuideGlow);
                     }, false);
                 AddCheckbox(allGroup, "Compress guide sign pictures", s.CompressGuideSigns,
-                    "Uses about an eighth of the memory; text edges are a little softer. Signs already drawn change when the city is next loaded.",
+                    "Uses about a quarter of the memory; text edges are a little softer. Signs already drawn change when the city is next loaded.",
                     v => s.CompressGuideSigns = v);
 
                 UIHelperBase tmpeGroup = helper.AddGroup("TM:PE");
