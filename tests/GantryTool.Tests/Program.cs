@@ -132,6 +132,7 @@ namespace GantryTool.Tests
             Run("extra heads: unlinked shows only its own signs; linked reads its lane", ExtraHeadsResolve);
             Run("extra heads: position and size", ExtraHeadsLayout);
             Run("extra heads: their custom signs are saved", ExtraHeadsKeepCustomSigns);
+            Run("what's new: only what this player hasn't seen", WhatsNew);
 
             Console.WriteLine();
             Console.WriteLine(_passed + " passed, " + _failed + " failed");
@@ -3918,6 +3919,20 @@ namespace GantryTool.Tests
 
                 Check(looked > 500, "only " + looked + " game references found for " + platform + ": the check isn't looking properly");
                 Check(missing.Count == 0, "missing from the " + platform + " game: " + string.Join("; ", missing.ToArray()));
+            }
+        }
+
+        private static void WhatsNew()
+        {
+            int all = GantryTool.UI.UpdateNotesPanel.NotesFor("").Count;
+            int since = GantryTool.UI.UpdateNotesPanel.NotesFor("2.1").Count;
+            Check(since == 3 && all == 8, "after 2.1: " + since + ", otherwise: " + all);
+            Check(GantryTool.UI.UpdateNotesPanel.NotesFor("2.0").Count == all && GantryTool.UI.UpdateNotesPanel.NotesFor(null).Count == all, "older releases see both");
+            Check(GantryTool.UI.UpdateNotesPanel.NotesFor("2.1").Count == since, "asking twice adds nothing");
+            Check(GantryTool.Mod.Version.StartsWith(GantryTool.UI.UpdateNotesPanel.NotesVersion), "the notes are for this version");
+            foreach (string[] note in GantryTool.UI.UpdateNotesPanel.NotesFor(""))
+            {
+                Check(note.Length == 2 && note[0].Length > 0 && note[1].Length > 0, "a title and a text");
             }
         }
 

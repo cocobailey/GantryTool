@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ColossalFramework.PlatformServices;
 using ColossalFramework.UI;
 using GantryTool.Data;
@@ -12,8 +13,11 @@ namespace GantryTool.UI
     /// </summary>
     public sealed class UpdateNotesPanel : UIPanel
     {
-        /// <summary>The feature release these notes describe; bump it with new notes.</summary>
-        public const string NotesVersion = "2.1";
+        /// <summary>The release these notes describe; bump it with new notes.</summary>
+        public const string NotesVersion = "2.1.1";
+
+        /// <summary>The release before it: whoever closed its notes only sees what's new since.</summary>
+        private const string PreviousVersion = "2.1";
 
         private const string ChangeNotesUrl = "https://steamcommunity.com/sharedfiles/filedetails/changelog/3814479293";
         private const float PanelWidth = 460f;
@@ -21,12 +25,31 @@ namespace GantryTool.UI
 
         private static readonly string[][] Notes =
         {
+            new[] { "Full-width exit numbers", "right across the top of a sign, as in Washington State. Click the exit number and choose Full width." },
+            new[] { "Washington signs", "a ready-made exit sign, and the state route shield for any US sign." },
+            new[] { "Fixes", "road names across the signs stay sharp from far away and can go on both sides, and signs for two roads put the exit on the side it's really on." }
+        };
+
+        private static readonly string[][] PreviousNotes =
+        {
             new[] { "More countries", "Spanish, South Korean and Chinese guide signs, and Chinese, Japanese and Korean text on any country's." },
             new[] { "Variable speed limits", "cars can now obey the lower speeds in heavy traffic (needs TM:PE). Turn it on in a gantry's Signals tab." },
             new[] { "More for your signs", "pictures on top for graffiti or wear, a colour wheel, left exit tabs, and flashing lamps on signals." },
             new[] { "At night", "guide signs are dimmer and their lamps come on by themselves. Set the glow in the options." },
             new[] { "Can't find the button?", "the options can change the shortcut and always show the floating button." }
         };
+
+        /// <summary>What to tell a player who last closed the notes of this release ("" for none).</summary>
+        public static List<string[]> NotesFor(string lastSeen)
+        {
+            var notes = new List<string[]>(Notes);
+            if (lastSeen != PreviousVersion)
+            {
+                notes.AddRange(PreviousNotes);
+            }
+
+            return notes;
+        }
 
         /// <summary>Shows the notes if this player hasn't seen them yet. Call after the city has loaded.</summary>
         public static void ShowIfNew()
@@ -69,7 +92,7 @@ namespace GantryTool.UI
             drag.target = this;
 
             float y = 52f;
-            foreach (string[] note in Notes)
+            foreach (string[] note in NotesFor(Settings.Current.LastSeenNotes))
             {
                 var label = UIUtils.CreateLabel(this, "", 0.8f);
                 label.processMarkup = true;
